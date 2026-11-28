@@ -116,7 +116,7 @@ it('was built for the shared API 1.0 from the sources as they are now', function
 
     expect($build['key'])->toBe('roster')
         ->and($build['shared_api'])->toBe('1.0')
-        ->and($root)->toBe(rosterPackageRoot().'/atrium')
+        ->and($root)->toBe(realpath(rosterPackageRoot().'/atrium'))
         ->and($build['inputs'])->toContain('src', 'package.json', 'pnpm-lock.yaml')
         ->and(rosterModuleSourcesHash((string) $root, $build['inputs']))
         ->toBe($build['hash'], 'dist/atrium is older than atrium/: run `pnpm build` in atrium/ and commit the result.');
