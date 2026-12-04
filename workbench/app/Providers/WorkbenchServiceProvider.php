@@ -95,7 +95,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->useConfig(array_replace_recursive((array) config('scramble'), [
                 'api_path' => $prefix,
                 'info' => [
-                    'version' => '2.0.0',
+                    'version' => '2.1.0',
                     'description' => 'The Roster JSON API: users, organizations, teams, invitations, impersonation and transfers. Paths are relative to the `roster.routes.prefix` of the host application.',
                 ],
                 'ui' => ['title' => 'Roster API'],

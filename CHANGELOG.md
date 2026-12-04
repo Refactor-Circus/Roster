@@ -24,7 +24,7 @@ Roster 2.1 follows [Atrium 2.1](https://github.com/Refactor-Circus/Atrium), whic
 
 - `extra.branch-alias.dev-main` is `2.1.x-dev`, and the suite dependencies (`refactor-circus/keystone`; in development `cortex`, `impex` and `keen`) require `^2.1`.
 - The Atrium module's SDK (`@refactor-circus/atrium`) is pinned to the Atrium 2.1 commit `71c347dd`.
-- `openapi.json` and the TypeScript client document the 401 that `auth:api` answers on every authenticated route.
+- `openapi.json` (now version 2.1.0) and the TypeScript client (`@refactor-circus/roster-client` 2.1.0, installed from `#v2.1.0&path:/client`) document the 401 that `auth:api` answers on every authenticated route.
 - The workbench registers Passport, makes its keys on first boot and signs the demo user in to the `api` guard.
 
 ## [v2.0.0](https://github.com/Refactor-Circus/Roster/compare/v0.1.0...v2.0.0) - 2026-11-28

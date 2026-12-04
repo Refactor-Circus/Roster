@@ -1,4 +1,4 @@
-// openapi.json sha256: 5c279fd982e18a8ae8f0cf328464dbee4a09e4559a9cc926dce600e265bef5f1
+// openapi.json sha256: f17451f8df8995484447a5c0f04bcc50409ee144cad9b6c925a28652b3ad3ea6
 // Generated from openapi.json; do not edit. Regenerate with: composer client:generate
 export interface paths {
     "/exports": {

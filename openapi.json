@@ -1325,7 +1325,7 @@
     "info": {
         "description": "The Roster JSON API: users, organizations, teams, invitations, impersonation and transfers. Paths are relative to the `roster.routes.prefix` of the host application.",
         "title": "Roster API",
-        "version": "2.0.0"
+        "version": "2.1.0"
     },
     "openapi": "3.1.2",
     "paths": {

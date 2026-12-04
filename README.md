@@ -675,10 +675,10 @@ The default API and MCP middleware include `throttle:roster`: 120 requests per m
 
 ## OpenAPI document and TypeScript client
 
-Roster commits an OpenAPI 3.1 document of its JSON API, `openapi.json` (title "Roster API", version 2.0.0), and a TypeScript client generated from it, in `client/`. Roster's own [Atrium v2 module](#atrium-module) uses them, and so can any frontend of yours.
+Roster commits an OpenAPI 3.1 document of its JSON API, `openapi.json` (title "Roster API", version 2.1.0), and a TypeScript client generated from it, in `client/`. Roster's own [Atrium v2 module](#atrium-module) uses them, and so can any frontend of yours.
 
 - **The document** has one operation per `roster.*` API route, the public invitation lookup included, and none for the web routes (the signed invitation page, impersonation and the signed transfer-file link). Each `operationId` is the route name (`roster.users.index`), and its single server is the relative `/roster`, so the paths are relative to your `roster.routes.prefix`. Response schemas are inferred by [Scramble](https://scramble.dedoc.co), so a few payloads are typed loosely (`object`) until resources export their schemas to it.
-- **The client** is the npm package `@refactor-circus/roster-client` (version 2.0.0), TypeScript source with no build step. `createRosterClient(options)` wraps [`openapi-fetch`](https://openapi-ts.dev/openapi-fetch/)'s `createClient<paths>()`, and the package re-exports the generated `paths` and `components` types:
+- **The client** is the npm package `@refactor-circus/roster-client` (version 2.1.0), TypeScript source with no build step. `createRosterClient(options)` wraps [`openapi-fetch`](https://openapi-ts.dev/openapi-fetch/)'s `createClient<paths>()`, and the package re-exports the generated `paths` and `components` types:
 
   ```ts
   import { createRosterClient, type components } from '@refactor-circus/roster-client';
@@ -692,7 +692,7 @@ Roster commits an OpenAPI 3.1 document of its JSON API, `openapi.json` (title "R
   ```
 
   `options` takes `baseUrl` and, optionally, `fetch`, `headers` and `credentials`.
-- **Installing it.** It is not published to npm, and npm cannot install a subdirectory of a git repository. With pnpm, pin a Roster tag and the folder: `pnpm add "github:Refactor-Circus/Roster#v2.0.0&path:/client"`. Install its dependencies (`openapi-fetch`) with it.
+- **Installing it.** It is not published to npm, and npm cannot install a subdirectory of a git repository. With pnpm, pin a Roster tag and the folder: `pnpm add "github:Refactor-Circus/Roster#v2.1.0&path:/client"`. Install its dependencies (`openapi-fetch`) with it.
 
 **Regenerating.** After changing a route, request or resource, run:
 
