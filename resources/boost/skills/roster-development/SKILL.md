@@ -37,7 +37,7 @@ php artisan vendor:publish --tag="roster-migrations"
 php artisan migrate
 ```
 
-- Roster has no admin screens. Its optional UI is Atrium v2, which calls Roster's HTTP API through the committed `openapi.json` and `@refactor-circus/roster-client`; enable the API (section 11) for it, or for any frontend of the app's own.
+- Roster has no admin screens. Its optional UI is Atrium v2 (2.1 or later: Roster's module is built for its shared API `2.0`), which calls Roster's HTTP API through the committed `openapi.json` and `@refactor-circus/roster-client`; enable the API (section 11) for it, or for any frontend of the app's own.
 - Set `roster.users.key_type` (`int` | `ulid` | `uuid`) **before** migrating; it decides the type of the `roster_profiles.user_id` column.
 - If the users table uses other column names, set `roster.users.columns` (`name`, `email`, `password`; set `name` to `null` if there is none).
 - Rename any table under `roster.tables` (`organizations`, `memberships`, `team_members`, `invitations`, ...) **before** migrating; migrations, models, rules and queries read the same keys. Never hard-code `roster_*` names: use the models, or `RefactorCircus\Roster\Support\Tables::name('memberships')`.
@@ -115,7 +115,8 @@ php artisan migrate
 ### 11. Guard routes and surfaces
 
 - Add `roster.active` middleware to routes only active users may use, and `roster.organization` to routes that need a tenant.
-- The HTTP API (`roster.routes.enabled`, default `false`) and MCP (`roster.mcp.web.enabled`, `roster.mcp.local.enabled`) are off by default and do **no authentication** themselves: each route and tool checks the caller's Roster abilities, which needs a signed-in user. Only enable them with auth middleware (e.g. `auth:sanctum`) in the `middleware` config.
+- The HTTP API (`roster.routes.enabled`, default `false`) and MCP (`roster.mcp.web.enabled`, `roster.mcp.local.enabled`) are off by default. Their default middleware is `['api', 'auth:api', 'throttle:roster']`: Laravel Passport (required by Roster) signs callers in, so run `php artisan passport:install`, give the `api` guard the `passport` driver in `config/auth.php` and add `HasApiTokens` (and `OAuthenticatable`) to the user model before enabling them. Atrium v2's page (from 2.1) signs its users in to the API with Passport's `laravel_token` cookie. To keep another guard, override `roster.routes.middleware` / `roster.mcp.web.middleware` (e.g. `['api', 'auth:sanctum', 'throttle:roster']`); each route and tool checks the caller's Roster abilities, which needs a signed-in user, so never drop authentication. The public invitation lookup keeps its own `roster.invitations.lookup_middleware` (no auth: the token is the credential).
+- In tests, sign in to the `api` guard: `Passport::actingAs($user)` or `$this->actingAs($user, 'api')`.
 
 ### 12. The HTTP API for a UI, OpenAPI and the client
 

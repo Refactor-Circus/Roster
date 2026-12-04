@@ -52,7 +52,19 @@ Every table name is configurable under `roster.tables`, keyed by what it holds (
 
 The views (the plain invitation page and the impersonation banner) and translations can be published with `roster-views` and `roster-lang`.
 
-Roster has no admin screens in PHP. For a UI, install Atrium v2: it loads [Roster's Atrium module](#atrium-module), which talks to Roster's [HTTP API](#http-api-and-mcp), and brings its own access gate; turn the API on first (it is off by default).
+Roster has no admin screens in PHP. For a UI, install Atrium v2 (2.1 or later): it loads [Roster's Atrium module](#atrium-module), which talks to Roster's [HTTP API](#http-api-and-mcp), and brings its own access gate; turn the API on first (it is off by default).
+
+### Authentication (Passport)
+
+Roster's JSON API and MCP endpoint sign callers in with [Laravel Passport](https://laravel.com/docs/passport): their default middleware is `['api', 'auth:api', 'throttle:roster']`, and Composer installs `laravel/passport` with Roster. Install it as its docs say:
+
+1. `php artisan passport:install` (the encryption keys and the OAuth tables);
+2. give the `api` guard the `passport` driver in `config/auth.php`: `'api' => ['driver' => 'passport', 'provider' => 'users']`;
+3. add `HasApiTokens` (and the `OAuthenticatable` contract) to your user model. Roster's ready-made `UserModel` already has both.
+
+Atrium 2.1's page runs Passport's `CreateFreshApiToken` middleware, so Roster's module calls the API with Passport's `laravel_token` cookie and the page's CSRF token: a user signed in to the page is signed in to the API, with nothing to configure. A script or another origin sends a Passport access token in the `Authorization` header.
+
+To keep another guard, override the middleware in `config/roster.php` (`roster.routes.middleware`, and `roster.mcp.web.middleware` for the MCP endpoint), e.g. `['api', 'auth:sanctum', 'throttle:roster']`. Keep some authentication there: every route checks the caller's Roster abilities, which needs a signed-in user. The public [invitation lookup](#public-invitation-lookup) and the signed invitation page keep their own middleware and are not affected.
 
 Roster stands on [`refactor-circus/keystone`](https://github.com/Refactor-Circus/Keystone), the shared runtime of the Refactor Circus package suite, which Composer installs with it. Roster's Action events implement Keystone's `ActionStartingEvent` and `ActionFinishedEvent` contracts, so one listener hears every package of the suite.
 
@@ -555,11 +567,11 @@ enum CustomerStatus: string implements Status
 
 ## HTTP API and MCP
 
-> **Security:** both are **off by default**: `roster.routes.enabled` defaults to `false`, and so do `roster.mcp.web.enabled` and `roster.mcp.local.enabled`. Every route and tool checks the caller's Roster abilities, but that needs an authenticated user, so add authentication middleware before enabling them.
+> **Security:** both are **off by default**: `roster.routes.enabled` defaults to `false`, and so do `roster.mcp.web.enabled` and `roster.mcp.local.enabled`. Every route and tool checks the caller's Roster abilities, which needs an authenticated user: by default Passport's `auth:api` guard signs callers in (see [Authentication](#authentication-passport)), so install Passport before enabling them, or put your own guard in the middleware.
 
 ```php
-'routes' => ['enabled' => true, 'prefix' => 'roster', 'middleware' => ['api', 'auth:sanctum', 'throttle:roster']],
-'mcp' => ['web' => ['enabled' => true, 'route' => 'mcp/roster', 'middleware' => ['api', 'auth:sanctum', 'throttle:roster']]],
+'routes' => ['enabled' => true, 'prefix' => 'roster', 'middleware' => ['api', 'auth:api', 'throttle:roster']],
+'mcp' => ['web' => ['enabled' => true, 'route' => 'mcp/roster', 'middleware' => ['api', 'auth:api', 'throttle:roster']]],
 ```
 
 The API is what a UI builds on, Atrium v2 included: besides one route per Action, it has a few read-only routes a UI needs, such as user and organization counts (`stats/*`), a typeahead search (`search/*`), and the public invitation lookup. Its shape is the committed [OpenAPI document](#openapi-document-and-typescript-client).
@@ -649,7 +661,7 @@ A user awaiting approval (`pending`) is not reactivated: approve them with `rost
 
 `GET /roster/invitations/{token}` (`roster.invitations.lookup`) shows an invitation to whoever holds its token, so a page of your own (`roster.invitations.accept_url`, Atrium v2's for one) can greet a guest who opened the email before they sign in. Unlike the rest of the API it needs no signed-in user, so it is built not to leak:
 
-- **Public, but only with the API.** It is registered only while `roster.routes.enabled` is `true`, under `roster.routes.prefix`, and wrapped in `roster.invitations.lookup_middleware` (default `['api', 'throttle:roster-invitation-lookup']`), never in `roster.routes.middleware`, so the authentication you add to the API does not apply to it. Don't add authentication to it: the guest is not signed in yet, and the token is the credential.
+- **Public, but only with the API.** It is registered only while `roster.routes.enabled` is `true`, under `roster.routes.prefix`, and wrapped in `roster.invitations.lookup_middleware` (default `['api', 'throttle:roster-invitation-lookup']`), never in `roster.routes.middleware`, so the API's `auth:api` does not apply to it. Don't add authentication to it: the guest is not signed in yet, and the token is the credential.
 - **Tokens can't be enumerated.** The route only matches tokens of 48 alphanumeric characters, so anything else is a 404 before any query runs. Roster looks the token up by its hash and never compares plain tokens. An unknown token and an expired, revoked, accepted or declined invitation, or one whose organization is deleted, all get the same 404 status and body.
 - **Rate-limited per IP.** The `roster-invitation-lookup` limiter allows `roster.rate_limit.invitation_lookups_per_minute` (default 10) requests per minute per IP, valid tokens or not, then answers 429. Null turns it off; don't, since it is what stops tokens being guessed.
 - **A minimal, uncached payload.** It answers only `{"data": {"email", "organization": {"name"}, "teams": [names, sorted], "expires_at"}}` (`email`, `organization.name`, `teams`, `expires_at`) with `Cache-Control: no-store`. It never holds the token, an id or slug, the inviter, the status or any other timestamp, and the two events the lookup dispatches never carry the token either.
@@ -718,7 +730,7 @@ pnpm install
 pnpm typecheck && pnpm test && pnpm build
 ```
 
-and commit `dist/atrium/` (with `integration.json`) with the sources. The module builds against Atrium's SDK, `@refactor-circus/atrium` (a development dependency pinned to an Atrium commit). `tests/Feature/FrontendModuleTest.php` fails when `dist/atrium/build.json` no longer matches the sources, and CI's `ui` job rebuilds and fails on any diff in `dist/atrium`.
+and commit `dist/atrium/` (with `integration.json`) with the sources. The module builds against Atrium's SDK, `@refactor-circus/atrium` (a development dependency pinned to an Atrium 2.1 commit), so `dist/atrium/build.json` records shared API `2.0`: Atrium 2.1 loads it, and Atrium 2.0, which expects `1.x`, refuses it. `tests/Feature/FrontendModuleTest.php` fails when `dist/atrium/build.json` no longer matches the sources, and CI's `ui` job rebuilds and fails on any diff in `dist/atrium`.
 
 ## Cortex
 
@@ -913,7 +925,7 @@ The workbench is a demo app with seeded data and the JSON API turned on:
 composer serve
 ```
 
-It signs you in as the super-admin `admin@example.com` (password `password`) and opens `/`. You'll find organizations Acme and Globex with teams, members and a pending invitation, with no role store installed: the workbench grants `admin@example.com` every ability with a `Gate::before()`, as an app without a role store would. The JSON API is mounted at `/roster` (try `/roster/stats/users`). For a UI, point Atrium v2 at it. To run the MCP server over stdio:
+It signs you in as the super-admin `admin@example.com` (password `password`) and opens `/`. You'll find organizations Acme and Globex with teams, members and a pending invitation, with no role store installed: the workbench grants `admin@example.com` every ability with a `Gate::before()`, as an app without a role store would. The JSON API is mounted at `/roster` behind its default `auth:api`; the workbench registers Passport (making its keys on first boot) and signs the demo user in to the `api` guard as well, so try `/roster/stats/users` in the browser. For a UI, point Atrium v2 at it. To run the MCP server over stdio:
 
 ```bash
 php vendor/bin/testbench mcp:start roster

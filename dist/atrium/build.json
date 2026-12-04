@@ -1,6 +1,6 @@
 {
   "key": "roster",
-  "shared_api": "1.0",
+  "shared_api": "2.0",
   "root": "../../atrium",
   "inputs": [
     "src",
@@ -9,5 +9,5 @@
     "vite.config.ts",
     "pnpm-lock.yaml"
   ],
-  "hash": "8957169a0ceec8f1d3527c4a7aef11d7d7163ff352d47ffd4b000ac8104ffc69"
+  "hash": "970155fcf8efbf24a45cc00cef51bdc340e1397b73d8f8aa889875de7e5c2a7a"
 }

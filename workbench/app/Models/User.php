@@ -9,15 +9,21 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Passport\Contracts\OAuthenticatable;
+use Laravel\Passport\HasApiTokens;
 use RefactorCircus\Roster\Domains\User\Concerns\HasRoster;
 use Workbench\Database\Factories\UserFactory;
 
+/**
+ * The host's user, set up as Passport's install asks: the API's `auth:api`
+ * guard signs it in.
+ */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoster, Notifiable, SoftDeletes;
+    use HasApiTokens, HasFactory, HasRoster, Notifiable, SoftDeletes;
 
     /**
      * Get the attributes that should be cast.

@@ -325,9 +325,19 @@ return [
     |
     | The JSON API for every Roster Action. Disabled by default.
     |
+    | middleware: Wraps every API route. The default signs callers in with
+    |             Laravel Passport's `auth:api` guard: run
+    |             `php artisan passport:install`, give the `api` guard the
+    |             `passport` driver in config/auth.php and add `HasApiTokens`
+    |             to your user model. A browser page that runs Passport's
+    |             `CreateFreshApiToken` middleware calls the API with its
+    |             `laravel_token` cookie; scripts send a Passport access
+    |             token. To keep another guard, replace `auth:api` here
+    |             (e.g. `['api', 'auth:sanctum', 'throttle:roster']`).
+    |
     | SECURITY: each route checks the caller's Roster permissions (see
-    | Authorization above), but it needs an authenticated user to check: add
-    | authentication middleware (e.g. `auth:sanctum`) before enabling it.
+    | Authorization above), which needs an authenticated user: never drop
+    | the authentication middleware from this list.
     |
     | The public invitation lookup follows `enabled` and `prefix`, but not
     | `middleware`: it has its own `invitations.lookup_middleware`, because
@@ -338,7 +348,7 @@ return [
     'routes' => [
         'enabled' => false,
         'prefix' => 'roster',
-        'middleware' => ['api', 'throttle:roster'],
+        'middleware' => ['api', 'auth:api', 'throttle:roster'],
     ],
 
     /*
@@ -374,9 +384,11 @@ return [
     | Exposes every Roster Action as an MCP tool. Both transports are
     | disabled by default.
     |
-    | web:   An HTTP MCP endpoint at `route`, wrapped in `middleware`.
-    |        SECURITY: tools check the caller's Roster permissions, so add
-    |        authentication middleware (e.g. `auth:sanctum`) before enabling.
+    | web:   An HTTP MCP endpoint at `route`, wrapped in `middleware`, which
+    |        signs callers in with Passport's `auth:api` guard by default
+    |        (see HTTP API Routes; replace it to keep another guard).
+    |        SECURITY: tools check the caller's Roster permissions, which
+    |        needs an authenticated user: keep authentication middleware.
     | local: A stdio server started with `php artisan mcp:start <handle>`.
     |
     */
@@ -385,7 +397,7 @@ return [
         'web' => [
             'enabled' => false,
             'route' => 'mcp/roster',
-            'middleware' => ['api', 'throttle:roster'],
+            'middleware' => ['api', 'auth:api', 'throttle:roster'],
         ],
         'local' => [
             'enabled' => false,
