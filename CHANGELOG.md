@@ -1,6 +1,31 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Roster/compare/v2.0.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Roster/compare/v2.1.0...main)
+
+## [v2.1.0](https://github.com/Refactor-Circus/Roster/compare/v2.0.0...v2.1.0) - Unreleased
+
+Roster 2.1 follows [Atrium 2.1](https://github.com/Refactor-Circus/Atrium), which rebuilds its front end on Nuxt 4 and signs its API in through Laravel Passport. Roster's Atrium module is rebuilt against the 2.1 SDK, and Roster's own JSON API and MCP endpoint now sign callers in with Passport's `auth:api` by default, so Atrium 2.1's page reaches them with the same Passport cookie it uses for its own API.
+
+### Breaking
+
+- **The Atrium module needs Atrium 2.1.** `dist/atrium/` is built against the Atrium 2.1 SDK, and its `build.json` records shared API `2.0`. Atrium 2.0 (shared API `1.x`) refuses to load it; Atrium 2.1 refuses Roster 2.0's module. Upgrade Atrium and Roster together. The module's code is unchanged.
+- **The API and MCP endpoint need Passport's `auth:api`.** `roster.routes.middleware` changes from `['api', 'throttle:roster']` to `['api', 'auth:api', 'throttle:roster']`, and so does `roster.mcp.web.middleware`. A guest, or a user signed in only to the session (`web`), now gets 401 from every API route. The public invitation lookup (`roster.invitations.lookup_middleware`, `['api', 'throttle:roster-invitation-lookup']`), the signed invitation page (`roster.invitations.middleware`, `['web', 'auth']`), impersonation's web routes and the signed transfer-file link are unchanged.
+- **Roster requires `laravel/passport` (`^13.12`).** Composer installs it with Roster.
+- **Roster's ready-made `UserModel` implements Passport's `OAuthenticatable` and uses `HasApiTokens`.** A subclass that defined a `tokens()` relation or a `withAccessToken()` method of its own must reconcile it with the trait.
+
+### Upgrading from v2.0
+
+1. `composer require refactor-circus/roster:^2.1` (with `refactor-circus/atrium:^2.1` if you use Atrium; follow its own upgrade notes).
+2. Install Passport: `php artisan passport:install`; give the `api` guard the `passport` driver in `config/auth.php` (`'api' => ['driver' => 'passport', 'provider' => 'users']`); add `HasApiTokens` and the `OAuthenticatable` contract to your user model.
+3. Update a published `config/roster.php`: Laravel keeps your published `routes.middleware` and `mcp.web.middleware`. Set them to `['api', 'auth:api', 'throttle:roster']`, or keep another guard there on purpose (e.g. `['api', 'auth:sanctum', 'throttle:roster']`): Atrium 2.1's page signs in to the API with Passport's cookie, so with another guard Roster's screens fail unless your guard accepts that user too.
+4. Tests that call Roster's API as `actingAs($user)` on the `web` guard must sign in to the `api` guard: `Passport::actingAs($user)` or `actingAs($user, 'api')`.
+
+### Changed
+
+- `extra.branch-alias.dev-main` is `2.1.x-dev`, and the suite dependencies (`refactor-circus/keystone`; in development `cortex`, `impex` and `keen`) require `^2.1`.
+- The Atrium module's SDK (`@refactor-circus/atrium`) is pinned to the Atrium 2.1 commit `71c347dd`.
+- `openapi.json` (now version 2.1.0) and the TypeScript client (`@refactor-circus/roster-client` 2.1.0, installed from `#v2.1.0&path:/client`) document the 401 that `auth:api` answers on every authenticated route.
+- The workbench registers Passport, makes its keys on first boot and signs the demo user in to the `api` guard.
 
 ## [v2.0.0](https://github.com/Refactor-Circus/Roster/compare/v0.1.0...v2.0.0) - 2026-11-28
 

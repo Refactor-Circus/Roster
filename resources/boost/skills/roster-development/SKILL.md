@@ -37,7 +37,7 @@ php artisan vendor:publish --tag="roster-migrations"
 php artisan migrate
 ```
 
-- Roster has no admin screens. Its optional UI is Atrium v2, which calls Roster's HTTP API through the committed `openapi.json` and `@refactor-circus/roster-client`; enable the API (section 11) for it, or for any frontend of the app's own.
+- Roster has no admin screens. Its optional UI is Atrium v2 (2.1 or later: Roster's module is built for its shared API `2.0`), which calls Roster's HTTP API through the committed `openapi.json` and `@refactor-circus/roster-client`; enable the API (section 11) for it, or for any frontend of the app's own.
 - Set `roster.users.key_type` (`int` | `ulid` | `uuid`) **before** migrating; it decides the type of the `roster_profiles.user_id` column.
 - If the users table uses other column names, set `roster.users.columns` (`name`, `email`, `password`; set `name` to `null` if there is none).
 - Rename any table under `roster.tables` (`organizations`, `memberships`, `team_members`, `invitations`, ...) **before** migrating; migrations, models, rules and queries read the same keys. Never hard-code `roster_*` names: use the models, or `RefactorCircus\Roster\Support\Tables::name('memberships')`.
@@ -115,7 +115,8 @@ php artisan migrate
 ### 11. Guard routes and surfaces
 
 - Add `roster.active` middleware to routes only active users may use, and `roster.organization` to routes that need a tenant.
-- The HTTP API (`roster.routes.enabled`, default `false`) and MCP (`roster.mcp.web.enabled`, `roster.mcp.local.enabled`) are off by default and do **no authentication** themselves: each route and tool checks the caller's Roster abilities, which needs a signed-in user. Only enable them with auth middleware (e.g. `auth:sanctum`) in the `middleware` config.
+- The HTTP API (`roster.routes.enabled`, default `false`) and MCP (`roster.mcp.web.enabled`, `roster.mcp.local.enabled`) are off by default. Their default middleware is `['api', 'auth:api', 'throttle:roster']`: Laravel Passport (required by Roster) signs callers in, so run `php artisan passport:install`, give the `api` guard the `passport` driver in `config/auth.php` and add `HasApiTokens` (and `OAuthenticatable`) to the user model before enabling them. Atrium v2's page (from 2.1) signs its users in to the API with Passport's `laravel_token` cookie. To keep another guard, override `roster.routes.middleware` / `roster.mcp.web.middleware` (e.g. `['api', 'auth:sanctum', 'throttle:roster']`); each route and tool checks the caller's Roster abilities, which needs a signed-in user, so never drop authentication. The public invitation lookup keeps its own `roster.invitations.lookup_middleware` (no auth: the token is the credential).
+- In tests, sign in to the `api` guard: `Passport::actingAs($user)` or `$this->actingAs($user, 'api')`.
 
 ### 12. The HTTP API for a UI, OpenAPI and the client
 
@@ -125,7 +126,7 @@ php artisan migrate
   - `GET search/users?q=&limit=` (`roster.search.users`) and `GET search/organizations?q=&limit=` (`roster.search.organizations`): prefix typeahead on name/email or name/slug, `q` 1-100 characters matched literally, `limit` 1-25 (default 5). Users need global `roster.users.view`; organizations are limited to those where the caller holds `roster.organizations.view`. No MCP tools: agents use the list tools' `search`.
   - `GET invitations/{token}` (`roster.invitations.lookup`): public, for an invitation page a guest opens from the email. Registered only while `roster.routes.enabled` is true, with `roster.invitations.lookup_middleware` (default `['api', 'throttle:roster-invitation-lookup']`, 10 per minute per IP from `roster.rate_limit.invitation_lookups_per_minute`), never `roster.routes.middleware`. It answers only `email`, `organization.name`, sorted team names and `expires_at`, with `Cache-Control: no-store`, and the same 404 for any unknown, expired, revoked, accepted, declined or deleted-organization token. Never add authentication to it or drop its limiter.
 - A user's status has no endpoint of its own: `active` is `roster.users.reactivate`, `suspended` is `roster.users.suspend`, `deactivated` is `roster.users.deactivate` (all global `roster.users.manage-status`); a `pending` user is approved or rejected instead.
-- The committed `openapi.json` (OpenAPI 3.1, one operation per `roster.*` API route, `operationId` = route name) and the TypeScript client in `client/` (`@refactor-circus/roster-client`, `createRosterClient({ baseUrl, fetch?, headers?, credentials? })` on `openapi-fetch`, re-exporting `paths` and `components`) are what Atrium v2 and other frontends call the API through. With pnpm: `github:Refactor-Circus/Roster#v2.0.0&path:/client`.
+- The committed `openapi.json` (OpenAPI 3.1, one operation per `roster.*` API route, `operationId` = route name) and the TypeScript client in `client/` (`@refactor-circus/roster-client`, `createRosterClient({ baseUrl, fetch?, headers?, credentials? })` on `openapi-fetch`, re-exporting `paths` and `components`) are what Atrium v2 and other frontends call the API through. With pnpm: `github:Refactor-Circus/Roster#v2.1.0&path:/client`.
 - After changing a Roster route, request or resource, run `composer client:generate` (Scramble export from the workbench, then `npm --prefix client run generate`) and commit `openapi.json` and `client/` together; `tests/Feature/OpenApiTest.php` fails while either is stale.
 
 ### 13. Extending Roster

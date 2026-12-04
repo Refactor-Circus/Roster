@@ -110,12 +110,12 @@ it('ships the integration manifest composer.json declares, keyed roster at versi
         ->and($manifest['version'])->toBe(1);
 });
 
-it('was built for the shared API 1.0 from the sources as they are now', function (): void {
+it('was built for the shared API 2.0 from the sources as they are now', function (): void {
     $build = rosterModuleBuild();
     $root = realpath(rosterPackageRoot().'/dist/atrium/'.$build['root']);
 
     expect($build['key'])->toBe('roster')
-        ->and($build['shared_api'])->toBe('1.0')
+        ->and($build['shared_api'])->toBe('2.0')
         ->and($root)->toBe(realpath(rosterPackageRoot().'/atrium'))
         ->and($build['inputs'])->toContain('src', 'package.json', 'pnpm-lock.yaml')
         ->and(rosterModuleSourcesHash((string) $root, $build['inputs']))

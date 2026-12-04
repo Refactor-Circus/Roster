@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Laravel\Passport\Contracts\OAuthenticatable;
+use Laravel\Passport\HasApiTokens;
 use RefactorCircus\Keystone\Models\Concerns\DispatchesModelEvents;
 use RefactorCircus\Roster\Domains\User\Concerns\HasRoster;
 use RefactorCircus\Roster\Support\Tables;
@@ -17,7 +19,8 @@ use RefactorCircus\Roster\Support\Tables;
  *
  * Point `roster.users.model` and the auth provider at this class and publish
  * its migration with the `roster-users-migration` tag. Apps with their own
- * users keep them and use the HasRoster trait instead.
+ * users keep them and use the HasRoster trait instead. It carries Passport's
+ * `HasApiTokens`, so the API's default `auth:api` guard can sign it in.
  *
  * @property int $id
  * @property string $name
@@ -28,9 +31,10 @@ use RefactorCircus\Roster\Support\Tables;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class UserModel extends Authenticatable
+class UserModel extends Authenticatable implements OAuthenticatable
 {
     use DispatchesModelEvents;
+    use HasApiTokens;
     use HasRoster;
     use Notifiable;
     use SoftDeletes;

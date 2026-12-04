@@ -259,7 +259,7 @@ it('documents how to regenerate and consume the OpenAPI document and the client'
         '`openapi.json`', 'OpenAPI 3.1', 'operationId', 'route name', 'composer client:generate', 'workbench:openapi',
         'npm --prefix client run generate', 'npm --prefix client run typecheck', '`client/`',
         '@refactor-circus/roster-client', 'openapi-fetch', 'createRosterClient', 'baseUrl', 'credentials',
-        '`paths`', '`components`', 'sha256', 'OpenApiTest', '#v2.0.0&path:/client', 'Atrium v2',
+        '`paths`', '`components`', 'sha256', 'OpenApiTest', '#v2.1.0&path:/client', 'Atrium v2',
     ] as $needle) {
         expect($section)->toContain($needle);
     }

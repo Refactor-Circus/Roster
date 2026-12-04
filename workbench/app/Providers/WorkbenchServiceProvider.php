@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Passport\Passport;
+use Laravel\Passport\PassportServiceProvider;
+use RuntimeException;
 use stdClass;
 use Workbench\App\Http\Middleware\SignInWorkbenchUser;
 use Workbench\App\Models\User;
@@ -34,7 +37,12 @@ class WorkbenchServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // The API's default `auth:api` guard is Passport's, as a host
+        // installs it.
+        $this->app->register(PassportServiceProvider::class);
+
         config([
+            'auth.guards.api' => ['driver' => 'passport', 'provider' => 'users'],
             'auth.providers.users.model' => User::class,
             'roster.users.model' => User::class,
             'roster.routes.enabled' => true,
@@ -47,16 +55,20 @@ class WorkbenchServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        self::ensurePassportKeys();
+
         // No role store is installed, so Keystone's Gate fallback decides:
         // the demo's admin holds every ability (super-admin included), as an
         // app without a role store would grant it. Roster's own Gate::before
         // runs first and still refuses impersonation-blocked abilities.
         Gate::before(fn (mixed $user): ?bool => $user instanceof User && $user->email === 'admin@example.com' ? true : null);
 
-        // Keep the workbench user signed in whatever URL is opened first.
+        // Keep the workbench user signed in whatever URL is opened first,
+        // to the session and to the API's `api` guard.
         $this->callAfterResolving(HttpKernel::class, function (HttpKernel $kernel): void {
             if ($kernel instanceof Kernel) {
                 $kernel->appendMiddlewareToGroup('web', SignInWorkbenchUser::class);
+                $kernel->appendMiddlewareToGroup('api', SignInWorkbenchUser::class.':api');
             }
         });
 
@@ -83,7 +95,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->useConfig(array_replace_recursive((array) config('scramble'), [
                 'api_path' => $prefix,
                 'info' => [
-                    'version' => '2.0.0',
+                    'version' => '2.1.0',
                     'description' => 'The Roster JSON API: users, organizations, teams, invitations, impersonation and transfers. Paths are relative to the `roster.routes.prefix` of the host application.',
                 ],
                 'ui' => ['title' => 'Roster API'],
@@ -167,5 +179,31 @@ class WorkbenchServiceProvider extends ServiceProvider
         }
 
         return $sorted;
+    }
+
+    /**
+     * Passport's keys, as `passport:keys` writes them, made on the first boot
+     * of a fresh workbench: the `api` guard cannot be built without them.
+     */
+    private static function ensurePassportKeys(): void
+    {
+        $private = Passport::keyPath('oauth-private.key');
+        $public = Passport::keyPath('oauth-public.key');
+
+        if (file_exists($private) && file_exists($public)) {
+            return;
+        }
+
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $details = $key === false ? false : openssl_pkey_get_details($key);
+
+        if ($key === false || $details === false || ! openssl_pkey_export($key, $pem) || ! is_string($pem)) {
+            throw new RuntimeException('The workbench could not make Passport\'s keys: '.openssl_error_string());
+        }
+
+        file_put_contents($private, $pem);
+        file_put_contents($public, $details['key']);
+        chmod($private, 0600);
+        chmod($public, 0600);
     }
 }
