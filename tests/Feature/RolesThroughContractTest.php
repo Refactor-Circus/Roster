@@ -288,7 +288,7 @@ describe('transfers', function (): void {
     });
 
     it('lets a super-admin, the owner, or a holder of the role hand out import roles while authorization is on', function (): void {
-        config()->set('roster.authorization', true);
+        config()->set('roster.authorization.enabled', true);
         joinAcme($this->ada);
         $boss = user();
         $manager = user(['name' => 'Manager']);

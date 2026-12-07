@@ -15,7 +15,7 @@ use RefactorCircus\Roster\Tests\Fixtures\Policies\OpenPolicy;
 
 beforeEach(function (): void {
     withRoleStore();
-    config()->set('roster.authorization', true);
+    config()->set('roster.authorization.enabled', true);
     config()->set('roster.impersonation.blocked', ['roster.teams.*', 'billing.*', 'roster.users.delete']);
     Gate::define('billing.refund', fn (): bool => true);
 

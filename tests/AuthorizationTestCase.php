@@ -33,7 +33,7 @@ abstract class AuthorizationTestCase extends TestCase
     {
         parent::defineEnvironment($app);
 
-        $app['config']->set('roster.authorization', true);
+        $app['config']->set('roster.authorization.enabled', true);
         // The API's shipped middleware: Passport's `auth:api` signs callers in.
         $app['config']->set('roster.routes.middleware', ['api', 'auth:api', 'throttle:roster']);
     }

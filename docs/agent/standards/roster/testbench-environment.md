@@ -13,8 +13,8 @@ Complements [[test-layers]] with what Roster's `tests/TestCase.php` pins. Don't 
 - `database.default` is `testing` with `foreign_key_constraints` on, so FK violations fail in tests.
 - Providers, in order: `McpServiceProvider`, `ImpexServiceProvider`, then `RosterServiceProvider`. No other package's provider is registered, and `TestCase` keeps the dev siblings' own screen registration off (their `enabled` flags under `impex.*` and `cortex.*`).
 - Migrations: Testbench's defaults, `workbench/database/migrations`, the package's `database/migrations`, and the dev dependencies' migrations (`refactor-circus/impex`, `refactor-circus/keen`).
-- `roster.routes.enabled` is on, so the JSON API and the public invitation lookup are mounted; `tests/Defaults` covers the shipped defaults, where it is off.
-- Surface tests run with `roster.authorization` off; `tests/Authorization` turns it back on through `AuthorizationTestCase` ([[authorization]]).
+- `roster.routes.enabled` is on by default, so the JSON API and the public invitation lookup are mounted; `tests/Defaults` covers the shipped defaults and the suite config pattern.
+- Surface tests run with `roster.authorization.enabled` off; `tests/Authorization` turns it back on through `AuthorizationTestCase` ([[authorization]]).
 
 ## Modes
 

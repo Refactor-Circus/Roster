@@ -87,7 +87,7 @@ it('resolves Gate checks without a scope once per request', function (): void {
 });
 
 it('answers every permission in every organization from one load per user', function (int $organizations): void {
-    config()->set('roster.authorization', true);
+    config()->set('roster.authorization.enabled', true);
     // An in-memory role store: its own reads are its cost, not Roster's.
     withRoleStore();
     $admin = user();

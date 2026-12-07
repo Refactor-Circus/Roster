@@ -25,7 +25,7 @@ use Workbench\App\Models\User;
  * (`GatePermissions`, `NullRoles`) are bound, so the host's Gate decides.
  */
 beforeEach(function (): void {
-    config()->set('roster.authorization', true);
+    config()->set('roster.authorization.enabled', true);
 });
 
 it('runs on Keystone\'s defaults with no role store bound', function (): void {

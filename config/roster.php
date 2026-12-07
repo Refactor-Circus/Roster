@@ -89,51 +89,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Authorization
+    | Roles
     |--------------------------------------------------------------------------
     |
     | Roster checks named permissions (`roster.users.view`, ...) through
     | Keystone's authorization contract. A role store, when one is installed,
     | decides who holds them; without one, your app's Gate abilities and
     | policies do. An organization's owner holds every organization
-    | permission in it.
+    | permission in it. Whether Roster checks them at all is
+    | `authorization.enabled` (see Authorization below).
     |
-    | authorization: When true (the default), every Roster API route and MCP
-    |                tool requires a signed-in user holding the Action's
-    |                permission. SECURITY: setting it to false
-    |                makes the route middleware the only check - anyone who
-    |                can reach the API could then manage every user.
-    | roles.default_member:
-    |                Slug of the organization role every new member gets from
-    |                the role store. Null, or a role the store does not have,
-    |                gives new members no role.
+    | default_member: Slug of the organization role every new member gets
+    |                 from the role store. Null, or a role the store does not
+    |                 have, gives new members no role.
     |
     */
-
-    'authorization' => true,
 
     'roles' => [
         'default_member' => 'member',
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Auditing
-    |--------------------------------------------------------------------------
-    |
-    | Roster keeps no audit log of its own. With refactor-circus/keen
-    | installed, Keen records every change Roster makes, and Roster shows the
-    | history on its `GET /roster/history` route and its history MCP tool.
-    | Without Keen none of that exists.
-    |
-    | enabled: Set to false to keep Roster out of the audit log even while
-    |          Keen is installed: Keen records nothing of Roster's, and Roster
-    |          offers no history.
-    |
-    */
-
-    'audit' => [
-        'enabled' => true,
     ],
 
     /*
@@ -320,39 +293,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | HTTP API Routes
-    |--------------------------------------------------------------------------
-    |
-    | The JSON API for every Roster Action. Disabled by default.
-    |
-    | middleware: Wraps every API route. The default signs callers in with
-    |             Laravel Passport's `auth:api` guard: run
-    |             `php artisan passport:install`, give the `api` guard the
-    |             `passport` driver in config/auth.php and add `HasApiTokens`
-    |             to your user model. A browser page that runs Passport's
-    |             `CreateFreshApiToken` middleware calls the API with its
-    |             `laravel_token` cookie; scripts send a Passport access
-    |             token. To keep another guard, replace `auth:api` here
-    |             (e.g. `['api', 'auth:sanctum', 'throttle:roster']`).
-    |
-    | SECURITY: each route checks the caller's Roster permissions (see
-    | Authorization above), which needs an authenticated user: never drop
-    | the authentication middleware from this list.
-    |
-    | The public invitation lookup follows `enabled` and `prefix`, but not
-    | `middleware`: it has its own `invitations.lookup_middleware`, because
-    | the guest opening an invitation link is not signed in yet.
-    |
-    */
-
-    'routes' => [
-        'enabled' => false,
-        'prefix' => 'roster',
-        'middleware' => ['api', 'auth:api', 'throttle:roster'],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Rate Limiting
     |--------------------------------------------------------------------------
     |
@@ -378,52 +318,92 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | HTTP API Routes
+    |--------------------------------------------------------------------------
+    |
+    | The JSON API for every Roster Action, under `prefix`.
+    |
+    | enabled:    On by default (ROSTER_ROUTES_ENABLED); false registers no
+    |             API route.
+    | prefix:     The URL prefix and the start of every route name.
+    | middleware: Wraps every API route. The default signs callers in with
+    |             Laravel Passport's `auth:api` guard: run
+    |             `php artisan passport:install`, give the `api` guard the
+    |             `passport` driver in config/auth.php and add `HasApiTokens`
+    |             to your user model. A browser page that runs Passport's
+    |             `CreateFreshApiToken` middleware calls the API with its
+    |             `laravel_token` cookie; scripts send a Passport access
+    |             token. To keep another guard, replace `auth:api` here
+    |             (e.g. `['api', 'auth:sanctum', 'throttle:roster']`).
+    |
+    | SECURITY: the routes run behind `auth:api` (Passport) by default, and
+    | each one checks the caller's Roster permissions (see Authorization),
+    | which needs an authenticated user: always keep an authentication
+    | middleware in this list.
+    |
+    | The public invitation lookup follows `enabled` and `prefix`, but not
+    | `middleware`: it has its own `invitations.lookup_middleware`, because
+    | the guest opening an invitation link is not signed in yet.
+    |
+    */
+
+    'routes' => [
+        'enabled' => filter_var(env('ROSTER_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'prefix' => 'roster',
+        'middleware' => ['api', 'auth:api', 'throttle:roster'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | MCP Server
     |--------------------------------------------------------------------------
     |
-    | Exposes every Roster Action as an MCP tool. Both transports are
-    | disabled by default.
+    | Exposes every Roster Action as an MCP tool.
     |
-    | web:   An HTTP MCP endpoint at `route`, wrapped in `middleware`, which
-    |        signs callers in with Passport's `auth:api` guard by default
-    |        (see HTTP API Routes; replace it to keep another guard).
-    |        SECURITY: tools check the caller's Roster permissions, which
-    |        needs an authenticated user: keep authentication middleware.
-    | local: A stdio server started with `php artisan mcp:start <handle>`.
+    | web:   An HTTP MCP endpoint at `route`, wrapped in `middleware`. On by
+    |        default (ROSTER_MCP_WEB_ENABLED).
+    |        SECURITY: it runs behind `auth:api` (Passport) by default (see
+    |        HTTP API Routes; replace it to keep another guard), and tools
+    |        check the caller's Roster permissions, which needs an
+    |        authenticated user: always keep an authentication middleware.
+    | local: A stdio server started with `php artisan mcp:start roster`
+    |        (`handle`). On only when APP_ENV=local, for local development
+    |        (ROSTER_MCP_LOCAL_ENABLED overrides it).
     |
     */
 
     'mcp' => [
         'web' => [
-            'enabled' => false,
+            'enabled' => filter_var(env('ROSTER_MCP_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
             'route' => 'mcp/roster',
             'middleware' => ['api', 'auth:api', 'throttle:roster'],
         ],
         'local' => [
-            'enabled' => false,
+            'enabled' => filter_var(env('ROSTER_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local'), FILTER_VALIDATE_BOOLEAN),
             'handle' => 'roster',
         ],
     ],
 
     /*
     |--------------------------------------------------------------------------
-    | Cortex
+    | Authorization
     |--------------------------------------------------------------------------
     |
-    | When refactor-circus/cortex is installed, the MCP server is registered with it, so
-    | its instructions can be overridden, and the tools join its registry,
-    | so Cortex agents can manage users, organizations and teams. Agents act
-    | as the signed-in user: Roster's permission checks apply, and a run
-    | with no signed-in user is refused. Set `tools` to a list of tool
-    | names, such as ['list-users-tool', 'show-user-tool'], to offer only
-    | some of them.
+    | Whether Roster's API and MCP tools check its policies and
+    | permissions (Keystone's `Permissions`; see Roles and Policies).
+    |
+    | enabled: On by default (ROSTER_AUTHORIZATION_ENABLED): every call needs
+    |          a signed-in user holding the Action's permission.
+    |          SECURITY: false lets every signed-in caller do everything -
+    |          manage every user, organization and team. Authentication from
+    |          the route middleware still applies. A plain
+    |          `'authorization' => true|false` from a config published before
+    |          v2.1 is still read.
     |
     */
 
-    'cortex' => [
-        'enabled' => true,
-        'server' => 'roster',
-        'tools' => null,
+    'authorization' => [
+        'enabled' => filter_var(env('ROSTER_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
     /*
@@ -468,6 +448,50 @@ return [
         ImpersonationModel::class => ImpersonationPolicy::class,
         TransferModel::class => TransferPolicy::class,
         TransferRowModel::class => TransferRowPolicy::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Auditing
+    |--------------------------------------------------------------------------
+    |
+    | Roster keeps no audit log of its own. With refactor-circus/keen
+    | installed, Keen records every change Roster makes, and Roster shows the
+    | history on its `GET /roster/history` route and its history MCP tool.
+    | Without Keen none of that exists.
+    |
+    | enabled: On by default (ROSTER_AUDIT_ENABLED). Set to false to keep
+    |          Roster out of the audit log even while Keen is installed: Keen
+    |          records nothing of Roster's, and Roster offers no history.
+    |
+    */
+
+    'audit' => [
+        'enabled' => filter_var(env('ROSTER_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cortex
+    |--------------------------------------------------------------------------
+    |
+    | When refactor-circus/cortex is installed, the MCP server is registered with it, so
+    | its instructions can be overridden, and the tools join its registry,
+    | so Cortex agents can manage users, organizations and teams. Agents act
+    | as the signed-in user: Roster's permission checks apply, and a run
+    | with no signed-in user is refused. Set `tools` to a list of tool
+    | names, such as ['list-users-tool', 'show-user-tool'], to offer only
+    | some of them.
+    |
+    | enabled: On by default (ROSTER_CORTEX_ENABLED); false keeps Roster out
+    |          of Cortex even while it is installed.
+    |
+    */
+
+    'cortex' => [
+        'enabled' => filter_var(env('ROSTER_CORTEX_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'server' => 'roster',
+        'tools' => null,
     ],
 
     /*

@@ -65,7 +65,7 @@ final class UpdateTeamRequest extends TeamRequest
 - `Authorizer::check($actor, $permission, $scope, $self)` refuses permissions blocked while impersonating, then sends `{prefix}.{verb}` to the Gate policy of the model registered for the prefix (everything before the last dot) as `[ModelClass, $scope, $self]`. An unregistered prefix has no policy and is denied. A `roster.*` resource with no policy answers with `permits()`; a package resource with no policy throws `InvalidArgumentException` naming it.
 - `Authorizer::permits()` is the impersonation block, the self rule, then `Permissions::allows($actor, $ability, $scope)`; the organization owner rule is `OrganizationModel::grantsByItself()` (Keystone's `Scope`), outside `OrganizationModel::GLOBAL_ONLY_ABILITIES`. The Authorizer asks the bound contract every time; it remembers only the policy per ability (until `Resources::generation()` changes) and, per request, the organizations each actor owns and the parents of records.
 - The same check guards both of Roster's surfaces: HTTP and MCP requests, through `AuthorizesWithRoster`. Roster renders no screens, so it has no Blade directive or view helper for permissions; a frontend learns what a user may do from the API (a 403) or from the role store, and the host's own Blade uses `@can`, which reaches the same check through the Gate.
-- `roster.authorization` (default `true`) turns the check on. Set to `false`, every check passes and the route middleware is the only guard.
+- `roster.authorization.enabled` (default `true`; a pre-v2.1 plain `roster.authorization` bool is still read, through Keystone's `Package::authorizes()`) turns the check on. Set to `false`, every signed-in caller passes and the route middleware is the only guard.
 
 ## Middleware and responses
 
@@ -75,4 +75,4 @@ final class UpdateTeamRequest extends TeamRequest
 ## Enforcement
 
 - `tests/ArchTest.php` asserts every model has a policy, in `roster.policies` or registered on the Gate by its domain provider (`Arch::modelsWithoutPolicies()`), and that `roster.policies` names only core models.
-- Surface tests run with `roster.authorization` off; refusals are tested in `tests/Authorization` (`AuthorizationTestCase`, as shipped) ([[testbench-environment]]).
+- Surface tests run with `roster.authorization.enabled` off; refusals are tested in `tests/Authorization` (`AuthorizationTestCase`, as shipped) ([[testbench-environment]]).

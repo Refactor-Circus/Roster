@@ -45,7 +45,6 @@ class WorkbenchServiceProvider extends ServiceProvider
             'auth.guards.api' => ['driver' => 'passport', 'provider' => 'users'],
             'auth.providers.users.model' => User::class,
             'roster.users.model' => User::class,
-            'roster.routes.enabled' => true,
             'roster.mcp.local.enabled' => true,
         ]);
     }

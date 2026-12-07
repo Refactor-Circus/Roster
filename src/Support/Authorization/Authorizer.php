@@ -6,13 +6,13 @@ namespace RefactorCircus\Roster\Support\Authorization;
 
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Roster\Domains\Impersonation\Services\ImpersonationContext;
 use RefactorCircus\Roster\Domains\Invitation\Models\InvitationModel;
 use RefactorCircus\Roster\Domains\Organization\Models\MembershipModel;
@@ -24,7 +24,7 @@ use RefactorCircus\Roster\Domains\User\Models\UserModel;
  * How Roster's own surfaces - the JSON API and MCP tools - decide whether
  * the caller may act.
  *
- * With `roster.authorization` on (the default), every call needs an
+ * With `roster.authorization.enabled` on (the default), every call needs an
  * authenticated user allowed the Action's ability in the right scope.
  * Turning it off leaves the route middleware as the only check.
  *
@@ -83,15 +83,20 @@ final class Authorizer
     private array $owned = [];
 
     public function __construct(
-        private readonly Repository $config,
         private readonly Container $container,
         private readonly Gate $gate,
         private readonly Resources $resources,
     ) {}
 
+    /**
+     * Whether Roster checks abilities: `roster.authorization.enabled`, or the
+     * plain `roster.authorization` bool of a config published before v2.1,
+     * on when unset (Keystone's `Package::authorizes()`). Off, every
+     * signed-in caller passes; the route middleware still authenticates.
+     */
     public function enabled(): bool
     {
-        return $this->config->get('roster.authorization', true) !== false;
+        return $this->container->make(PackageRegistry::class)->get('roster')->authorizes();
     }
 
     /**

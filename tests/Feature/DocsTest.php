@@ -242,11 +242,13 @@ it('documents the security model of the public invitation lookup', function (): 
     }
 });
 
-it('says in the README that the HTTP API, and with it the lookup, is off by default', function (): void {
+it('says in the README that the HTTP API, and with it the lookup, is on by default behind auth:api', function (): void {
     $section = (string) markdownSection(readme(), 'HTTP API and MCP');
 
-    expect($section)->toContain('`roster.routes.enabled` defaults to `false`')
-        ->toContain("'routes' => ['enabled' => true")
+    expect($section)->toContain('`roster.routes.enabled` defaults to `true`')
+        ->toContain("env('ROSTER_ROUTES_ENABLED', true)")
+        ->toContain("env('ROSTER_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local')")
+        ->toContain('auth:api')
         ->and(markdownSection(readme(), 'Public invitation lookup'))->toContain('only while `roster.routes.enabled` is `true`');
 });
 

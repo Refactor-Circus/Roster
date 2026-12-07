@@ -6,6 +6,7 @@ namespace RefactorCircus\Roster\Domains\Invitation;
 
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Facades\Route;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 use RefactorCircus\Roster\Domains\Invitation\Contracts\InvitationPage;
 use RefactorCircus\Roster\Domains\Invitation\Services\PlainInvitationPage;
@@ -38,7 +39,7 @@ class InvitationServiceProvider extends ServiceProvider
     {
         $config = $this->app->make(Repository::class);
 
-        if ($config->get('roster.routes.enabled') !== true || $this->routesAreCached()) {
+        if (! $this->app->make(PackageRegistry::class)->get('roster')->flag('routes.enabled', true) || $this->routesAreCached()) {
             return;
         }
 

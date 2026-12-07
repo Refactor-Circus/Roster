@@ -116,10 +116,8 @@ abstract class TestCase extends Orchestra
         // and the workbench's .env (BCRYPT_ROUNDS=12) would otherwise leak in.
         $app['config']->set('hashing.bcrypt.rounds', 4);
         $app['config']->set('roster.users.model', User::class);
-        // Surface tests need the API mounted; DefaultsTest covers it being off.
-        $app['config']->set('roster.routes.enabled', true);
         // Surface tests cover behaviour; tests/Authorization turns it back on.
-        $app['config']->set('roster.authorization', false);
+        $app['config']->set('roster.authorization.enabled', false);
         // The same for authentication: surface tests call the API as guests,
         // without the default `auth:api`, which tests/Authorization keeps.
         $app['config']->set('roster.routes.middleware', ['api', 'throttle:roster']);

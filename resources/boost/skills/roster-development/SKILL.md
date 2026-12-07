@@ -69,7 +69,7 @@ php artisan migrate
 - With a role store such as refactor-circus/guardian, roles (global, organization, team) are assigned and managed through it; Roster assigns `roster.roles.default_member` (`member`) to new members and revokes roles when members leave or users are deleted for good.
 - An organization's owner holds every ability in it and its teams, except `OrganizationModel::GLOBAL_ONLY_ABILITIES` (`roster.users.*`, `roster.organizations.create`), whichever implementation is bound.
 - Check with Laravel's Gate: `$user->can('roster.teams.manage', $organization)`, `@can`, `Gate::allows()`, or `$user->hasRosterPermission($ability, $scope)`. Without an organization or team argument, the user's current context is used.
-- Roster's own API routes and MCP tools require the `roster.*` abilities (`roster.authorization`, on by default). Roster defines no UI gate; Atrium v2 owns its own.
+- Roster's own API routes and MCP tools require the `roster.*` abilities (`roster.authorization.enabled`, on by default; off lets every signed-in caller do everything, and a pre-v2.1 plain `roster.authorization` bool is still read). Roster defines no UI gate; Atrium v2 owns its own.
 - Roster asks the bound `Permissions` on every check and calls `Permissions::forget($user)` after changing a user's memberships or ownership; the implementation decides what it remembers. Eager-load `organization` / `team` on records you check one by one with `$user->can($ability, $record)`.
 - With `refactor-circus/cortex` installed, every Roster tool is available to Cortex agents automatically. Agents act as the signed-in user; limit them with `roster.cortex.tools`.
 - The API and MCP are throttled by `throttle:roster` (`roster.rate_limit.per_minute`). Keep it in custom `middleware` lists.
@@ -115,7 +115,7 @@ php artisan migrate
 ### 11. Guard routes and surfaces
 
 - Add `roster.active` middleware to routes only active users may use, and `roster.organization` to routes that need a tenant.
-- The HTTP API (`roster.routes.enabled`, default `false`) and MCP (`roster.mcp.web.enabled`, `roster.mcp.local.enabled`) are off by default. Their default middleware is `['api', 'auth:api', 'throttle:roster']`: Laravel Passport (required by Roster) signs callers in, so run `php artisan passport:install`, give the `api` guard the `passport` driver in `config/auth.php` and add `HasApiTokens` (and `OAuthenticatable`) to the user model before enabling them. Atrium v2's page (from 2.1) signs its users in to the API with Passport's `laravel_token` cookie. To keep another guard, override `roster.routes.middleware` / `roster.mcp.web.middleware` (e.g. `['api', 'auth:sanctum', 'throttle:roster']`); each route and tool checks the caller's Roster abilities, which needs a signed-in user, so never drop authentication. The public invitation lookup keeps its own `roster.invitations.lookup_middleware` (no auth: the token is the credential).
+- The HTTP API (`roster.routes.enabled`, `ROSTER_ROUTES_ENABLED`) and the web MCP endpoint (`roster.mcp.web.enabled`, `ROSTER_MCP_WEB_ENABLED`) are on by default; the local MCP server (`roster.mcp.local.enabled`, `php artisan mcp:start roster`) is on only when `APP_ENV=local`. The config follows the suite pattern (`routes`, `mcp`, `authorization`, `policies`, `audit`, `cortex`, checked by Keystone's `ConfigShape`). Their default middleware is `['api', 'auth:api', 'throttle:roster']`: Laravel Passport (required by Roster) signs callers in, so run `php artisan passport:install`, give the `api` guard the `passport` driver in `config/auth.php` and add `HasApiTokens` (and `OAuthenticatable`) to the user model. Atrium v2's page (from 2.1) signs its users in to the API with Passport's `laravel_token` cookie. To keep another guard, override `roster.routes.middleware` / `roster.mcp.web.middleware` (e.g. `['api', 'auth:sanctum', 'throttle:roster']`); each route and tool checks the caller's Roster abilities, which needs a signed-in user, so never drop authentication. The public invitation lookup keeps its own `roster.invitations.lookup_middleware` (no auth: the token is the credential).
 - In tests, sign in to the `api` guard: `Passport::actingAs($user)` or `$this->actingAs($user, 'api')`.
 
 ### 12. The HTTP API for a UI, OpenAPI and the client
@@ -274,8 +274,8 @@ In app tests, assert with `expect($user->rosterStatus())->toBe(UserStatus::Suspe
 
 - Adding profile or status columns to the users table: Roster keeps them in `roster_profiles`.
 - Writing `roster_profiles` rows or status fields directly instead of calling the Actions, which skips the guards and events.
-- Enabling `roster.routes` or `roster.mcp.web` without authentication middleware; ability checks need a signed-in user.
-- Setting `roster.authorization` to false in production.
+- Removing authentication middleware from `roster.routes.middleware` or `roster.mcp.web.middleware`; ability checks need a signed-in user.
+- Setting `roster.authorization.enabled` to false in production.
 - Running Cortex agents with no signed-in user and expecting Roster tools to work; they are refused.
 - Expecting an audit trail without refactor-circus/keen installed; Roster records nothing on its own.
 - Putting secrets in `Keen::record()->with()` without listing their keys in `keen.redact`.

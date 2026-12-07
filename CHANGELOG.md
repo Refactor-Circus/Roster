@@ -13,15 +13,21 @@ Roster 2.1 follows [Atrium 2.1](https://github.com/Refactor-Circus/Atrium), whic
 - **Roster requires `laravel/passport` (`^13.12`).** Composer installs it with Roster.
 - **Roster's ready-made `UserModel` implements Passport's `OAuthenticatable` and uses `HasApiTokens`.** A subclass that defined a `tokens()` relation or a `withAccessToken()` method of its own must reconcile it with the trait.
 
+- **The JSON API and the web MCP endpoint are on by default.** `roster.routes.enabled` (`ROSTER_ROUTES_ENABLED`) and `roster.mcp.web.enabled` (`ROSTER_MCP_WEB_ENABLED`) default to `true`, so the API, the public invitation lookup and `mcp/roster` are registered without any config, behind `auth:api` and Roster's permission checks. The local MCP server (`roster.mcp.local.enabled`, `ROSTER_MCP_LOCAL_ENABLED`) defaults to on only when `APP_ENV=local`. Set the env vars to `false` to turn them off.
+- **`roster.authorization` is now `roster.authorization.enabled`** (`ROSTER_AUTHORIZATION_ENABLED`, default `true`). A plain `'authorization' => true|false` in a config published from v2.0 is still read. Off, every signed-in caller passes Roster's checks; authentication still applies.
+- **`config/roster.php` follows the suite's shared section order:** `routes`, `mcp`, `authorization`, `policies`, `audit`, `cortex`. The roles default moved to its own `roles` section (unchanged key `roster.roles.default_member`). `audit.enabled` and `cortex.enabled` now read `ROSTER_AUDIT_ENABLED` and `ROSTER_CORTEX_ENABLED`.
+
 ### Upgrading from v2.0
 
 1. `composer require refactor-circus/roster:^2.1` (with `refactor-circus/atrium:^2.1` if you use Atrium; follow its own upgrade notes).
 2. Install Passport: `php artisan passport:install`; give the `api` guard the `passport` driver in `config/auth.php` (`'api' => ['driver' => 'passport', 'provider' => 'users']`); add `HasApiTokens` and the `OAuthenticatable` contract to your user model.
 3. Update a published `config/roster.php`: Laravel keeps your published `routes.middleware` and `mcp.web.middleware`. Set them to `['api', 'auth:api', 'throttle:roster']`, or keep another guard there on purpose (e.g. `['api', 'auth:sanctum', 'throttle:roster']`): Atrium 2.1's page signs in to the API with Passport's cookie, so with another guard Roster's screens fail unless your guard accepts that user too.
 4. Tests that call Roster's API as `actingAs($user)` on the `web` guard must sign in to the `api` guard: `Passport::actingAs($user)` or `actingAs($user, 'api')`.
+5. Republish `config/roster.php` (`php artisan vendor:publish --tag=roster-config --force`) or edit it: replace `'authorization' => true` with `'authorization' => ['enabled' => filter_var(env('ROSTER_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN)]`, and decide on `routes.enabled` and `mcp.*.enabled` (a published `false` keeps them off). Hosts that relied on the API being off by default without a published config must set `ROSTER_ROUTES_ENABLED=false` and `ROSTER_MCP_WEB_ENABLED=false`.
 
 ### Changed
 
+- Roster reads `authorization.enabled` and `routes.enabled` through Keystone 2.1's `Package::authorizes()` and `Package::flag()`, and a test checks the shipped config with Keystone's `ConfigShape::assertFollowsSuitePattern()`.
 - `extra.branch-alias.dev-main` is `2.1.x-dev`, and the suite dependencies (`refactor-circus/keystone`; in development `cortex`, `impex` and `keen`) require `^2.1`.
 - The Atrium module's SDK (`@refactor-circus/atrium`) is pinned to the Atrium 2.1 commit `71c347dd`.
 - `openapi.json` (now version 2.1.0) and the TypeScript client (`@refactor-circus/roster-client` 2.1.0, installed from `#v2.1.0&path:/client`) document the 401 that `auth:api` answers on every authenticated route.
