@@ -40,7 +40,8 @@ function formerRosterPermissions(): array
 }
 
 /**
- * The abilities Keystone's registry grants to a default role.
+ * The Roster abilities Keystone's registry grants to a default role (other
+ * installed packages, such as Impex, define abilities of their own).
  *
  * @return array<int, string>
  */
@@ -48,7 +49,8 @@ function abilitiesGrantedTo(string $role): array
 {
     return array_keys(array_filter(
         app(Abilities::class)->all(),
-        fn (array $ability): bool => in_array($role, $ability['grantTo'], true),
+        fn (array $ability, string $name): bool => str_starts_with($name, 'roster.') && in_array($role, $ability['grantTo'], true),
+        ARRAY_FILTER_USE_BOTH,
     ));
 }
 
