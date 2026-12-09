@@ -1,0 +1,19 @@
+# Decisions
+
+## D-001: Should Roster `require` Impex in v3?
+- Choice: Yes, in this migration (option b). `refactor-circus/impex` `^3.0` moves into `require` and out of `require-dev` and `suggest`. The `class_exists(Impex::class)` guard and the `TransfersUnavailable` test mode go. A new `roster.transfers.enabled` flag (`ROSTER_TRANSFERS_ENABLED`, on by default, read with `Package::flag()`) switches CSV import and export off the suite way; it is documented in the config banner and UPGRADE.md.
+- Rationale: Roster integrates with Impex (its flows and transfer actions use Impex's classes); the rewritten `architecture/dependencies` (Standards #4) says to require what you integrate with and switch it off in config, with no `class_exists()` guards. A major release is the cheapest time to break it.
+- Date: 2026-12-09
+- Raised by: spec-review (open question in the spec's report); answered by the user through the coordinator
+
+## D-002: How do tests load Keen now that it is required?
+- Choice: The base `TestCase` registers Keen's provider, with Roster's auditing (`roster.audit.enabled`) off wherever entries or query counts would get in the way; `KeenTestCase` turns it on. This is now the suite rule, not a Roster-only choice.
+- Rationale: Keen is a hard dependency that every host auto-discovers, and `Keen::audits()` needs Keen's bindings; tests should run as hosts do, never with a guard in `src/`.
+- Date: 2026-12-09
+- Raised by: shape (decision taken in the spec, confirmed by the user as the suite rule)
+
+## D-003: Does each package keep its own history permission?
+- Choice: Yes. Every package has its own history permission; Roster keeps global `roster.audit.view`, registered with `Keen::authorizeHistory('roster', ...)` in `boot()`.
+- Rationale: Keen's default without a rule is deny (whole history needs `keen.entries.view` or `viewAuditLog`); the package's own ability keeps Roster's 2.x behaviour for its readers.
+- Date: 2026-12-09
+- Raised by: shape (decision taken in the spec, confirmed by the user as the suite rule)

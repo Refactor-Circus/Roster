@@ -12,17 +12,17 @@ Move Roster onto the v3 suite so it can be released as v3.0.0 with the rest of t
 
 In scope: composer constraints and branch alias; `RosterServiceProvider` (drop `registerCortex()`, `loadHistoryRoutes()`, the `authorizeHistory()` in `definition()`; register the rule with Keen; Keen namespaces for `AuditHooks`/`History`); `Support\Audit`; `Roster::auditing()`; the two import-row events; delete `ListRosterHistoryTool`; tests (base TestCase, Keen and Cortex modes, history, MCP, Composer, Docs, Arch); `testbench.yaml`; `openapi.json` and `client/`; CHANGELOG, new UPGRADE.md, README, config banners, `RosterServer` instructions, Boost skill, CLAUDE.md and the local `roster/testbench-environment` standard.
 
-Not in scope: Impex's own v3 (Roster only moves its dev constraint to `^3.0`), any behaviour change to Roster's audit hooks, Keen's `keen:import-roster` (unchanged in Keen 3; it reads the old `roster_audit_entries` table and names no Roster class), the Atrium module.
+Not in scope: Impex's own v3 (Roster requires it, D-001), any behaviour change to Roster's audit hooks, Keen's `keen:import-roster` (unchanged in Keen 3; it reads the old `roster_audit_entries` table and names no Roster class), the Atrium module.
 
 ## Decisions
 
 - **Keen moves into `require` (`^3.0`).** Roster registers audit hooks (`Support\Audit` on `AuditHooks`), its import-row events implement `UnauditedActionEvent`, and it keeps a custom history rule (`roster.audit.view`). All three are Keen's API in v3 (brief rule 3; Keystone UPGRADE step 6, Keen UPGRADE "Steps for packages" 1). Keen leaves `require-dev` and `suggest`. The off switch is `roster.audit.enabled`, as before.
 - **Cortex stays in `require-dev` only** (`^3.0`), for `tests/Cortex`; it stays in `suggest` (Cortex UPGRADE, "Suite packages").
-- **Impex `require-dev` → `^3.0`**, still suggested; whether Roster should now `require` Impex under the rewritten `architecture/dependencies` is an open question, not decided here.
-- **History rule** moves from `Package::authorizeHistory()` in `definition()` to `Keen::authorizeHistory('roster', $rule)` in `boot()`, same closure (global `roster.audit.view` through `Authorizer::check()`).
+- **Impex moves into `require` (`^3.0`)** (D-001): out of `require-dev` and `suggest`; the `class_exists(Impex::class)` guard and the `TransfersUnavailable` mode go; `roster.transfers.enabled` (on by default, `Package::flag()`) switches transfers off.
+- **History rule** (D-003: every package has its own history permission) moves from `Package::authorizeHistory()` in `definition()` to `Keen::authorizeHistory('roster', $rule)` in `boot()`, same closure (global `roster.audit.view` through `Authorizer::check()`).
 - **`Roster::auditing()`** keeps its name and signature (public API, used in docs for audit context); it answers `Keen::audits('roster')`.
 - **`ListRosterHistoryTool` is deleted** (public class removal, breaking). The tool name `list-roster-history-tool`, the route `roster.history.index` and its rule are unchanged for callers: Keen serves them.
-- **Tests boot Keen everywhere.** Keen is a hard dependency and is auto-discovered in every host, and `Keen::audits()` needs Keen's bindings, so the base `TestCase` registers `KeenServiceProvider` (after Impex, before Roster) and sets `roster.audit.enabled` false so the rest of the suite keeps "Roster not auditing" as today; `KeenTestCase` turns it back on for `tests/Modes/Keen`. `CortexTestCase` inherits Keen (Cortex 3 requires it). The local `roster/testbench-environment` standard is updated to match.
+- **Tests boot Keen everywhere** (D-002, now the suite rule). Keen is a hard dependency and is auto-discovered in every host, and `Keen::audits()` needs Keen's bindings, so the base `TestCase` registers `KeenServiceProvider` (after Impex, before Roster) and sets `roster.audit.enabled` false so the rest of the suite keeps "Roster not auditing" as today; `KeenTestCase` turns it back on for `tests/Modes/Keen`. `CortexTestCase` inherits Keen (Cortex 3 requires it). The local `roster/testbench-environment` standard is updated to match.
 - `roster.routes.middleware` / `roster.mcp.web.middleware` are already lists of strings; the `audit` and `cortex` config sections stay (Keen and Cortex read them).
 
 ## Context

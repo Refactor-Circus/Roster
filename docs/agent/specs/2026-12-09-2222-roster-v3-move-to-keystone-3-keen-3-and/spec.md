@@ -8,7 +8,7 @@ Roster runs on Keystone 3.0, Keen 3.0 and Cortex 3.0 with the same behaviour for
 
 ## Acceptance criteria
 
-1. `composer.json`: `require` has `refactor-circus/keystone` `^3.0` and `refactor-circus/keen` `^3.0` and no other suite package; `require-dev` has `refactor-circus/cortex` `^3.0` and `refactor-circus/impex` `^3.0` and no `refactor-circus/keen`; `suggest` lists only `refactor-circus/cortex` and `refactor-circus/impex`; `extra.branch-alias.dev-main` is `3.0.x-dev`. `tests/Feature/ComposerTest.php` asserts all of it.
+1. `composer.json`: `require` has `refactor-circus/keystone`, `refactor-circus/keen` and `refactor-circus/impex`, each `^3.0`, and no other suite package (D-001); `require-dev` has `refactor-circus/cortex` `^3.0` and neither Keen nor Impex; `suggest` lists only `refactor-circus/cortex`; `extra.branch-alias.dev-main` is `3.0.x-dev`. `tests/Feature/ComposerTest.php` asserts all of it.
 2. `RosterServiceProvider` calls neither `registerCortex()` nor `loadHistoryRoutes()`, and `definition()` sets no history rule; `boot()` registers the rule with `Keen::authorizeHistory('roster', ...)` (global `roster.audit.view` through `Authorizer::check()`).
 3. `src/Mcp/Tools/ListRosterHistoryTool.php` is deleted and `RosterServer::TOOLS` lists no history tool. While Roster audits, `RosterServer` offers Keen's `list-roster-history-tool`; with `roster.audit.enabled` false it does not.
 4. `GET {prefix}/history` (`roster.history.index`), served by Keen while Roster audits: a guest gets 401, a signed-in user without `roster.audit.view` 403, a holder of global `roster.audit.view` granted nothing else (no `keen.entries.view`, no app-defined `viewAuditLog`) 200 with Roster's entries; with `roster.audit.enabled` false it answers 404. The history tool answers the same holder and refuses the user without the ability.
@@ -25,7 +25,8 @@ Roster runs on Keystone 3.0, Keen 3.0 and Cortex 3.0 with the same behaviour for
 
 ## Design
 
-- **Composer.** As criterion 1. Keen in `require` because Roster uses Keen's API (hooks, `UnauditedActionEvent`, history rule). Cortex and Impex stay dev-only.
+- **Composer.** As criterion 1. Keen in `require` because Roster uses Keen's API (hooks, `UnauditedActionEvent`, history rule); Impex in `require` because Roster's flows and transfer actions use Impex's classes (D-001). Cortex stays dev-only.
+- **Transfers switch (D-001).** `Transfers::available()` reads `$package->flag('transfers.enabled', true)` instead of `class_exists(Impex::class)`; `TransferServiceProvider` registers the flows and the `RunFailed` listener only while it is on; the four write actions keep `ensureAvailable()`, and `TransfersUnavailableException::make()` names the flag (`roster.transfers.enabled` / `ROSTER_TRANSFERS_ENABLED`) instead of a package to install. Listing, showing and downloading earlier transfers still work while it is off.
 - **Provider.** Delete `registerCortex()`, `loadHistoryRoutes()` and the `authorizeHistory()` chain in `definition()`. In `boot()`: `$this->app->make(Keen::class)->authorizeHistory('roster', fn (?Authenticatable $user): bool => ...check($user instanceof Model ? $user : null, 'roster.audit.view'))`. `registerAudit()` keeps its `booted()` callback and asks `Keen::audits($this->package())`; `AuditHooks` and `History` come from `RefactorCircus\Keen\Audit`.
 - **`Roster::auditing()`** → `app(Keen::class)->audits('roster')`; facade docblock updated.
 - **MCP.** Delete `ListRosterHistoryTool` and its `TOOLS` entry; keep the instructions sentence naming `list-roster-history-tool` (Keen adds it under that name). Tests reach it as `new \RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListHistoryTool($package)` through `mcpTool()` (Keystone's `McpTools::call()` takes an instance).
@@ -34,7 +35,7 @@ Roster runs on Keystone 3.0, Keen 3.0 and Cortex 3.0 with the same behaviour for
 
 ## Out of scope
 
-- Impex v3 itself and any change to Roster's Impex integration (constraint only).
+- Impex v3 itself (Roster only requires it); Roster's Impex flows beyond the switch in D-001.
 - Changing what Roster teaches the audit log, its abilities, routes, or the Atrium module.
 - Keen's `keen:import-roster`: unchanged in Keen 3, names no Roster class.
 
@@ -44,4 +45,15 @@ Roster runs on Keystone 3.0, Keen 3.0 and Cortex 3.0 with the same behaviour for
 - **Keen in every test.** Booting Keen in the base `TestCase` may change query counts (`PerformanceTest`) or add listeners; `roster.audit.enabled` false keeps Roster's events out of Keen. Fix in tests, never by guarding Keen in `src/`.
 - **OpenAPI drift.** Keen's history controller documents a different 404 message ("No audit log is available."), so `openapi.json` and the client change.
 - **Public API for dependents (Guardian):** `ListRosterHistoryTool` removed; `RosterServer::TOOLS` shorter by one; installing Roster installs Keen. Guardian references none of these.
-- Open question for the user: whether Roster should `require` Impex in v3 under the rewritten `architecture/dependencies` (see the final report).
+- Impex required (D-001): installing Roster installs Impex, and hosts must run Impex's migrations; Impex v3 must be built before this job can install (`../Impex--2026-12-09-2222-impex-v3-move-to-keystone-3-keen-3-and-c`).
+
+## Addendum 2026-12-09: user decisions D-001 to D-003
+
+The user decided (2026-12-09) that Roster requires Impex in this migration with a `roster.transfers.enabled` switch (D-001), that loading Keen in the base `TestCase` with auditing off where it gets in the way is the suite rule (D-002), and that every package keeps its own history permission, Roster's being `roster.audit.view` through `Keen::authorizeHistory()` (D-003, criteria 2 and 4 unchanged). Criterion 1 is revised above.
+
+### Acceptance criteria
+
+15. `src/` has no `class_exists(` naming Impex; `Transfers::available()` answers `roster.transfers.enabled` read with `Package::flag()` (default true, env strings such as `"false"` turn it off).
+16. `config/roster.php` has `transfers.enabled` (`ROSTER_TRANSFERS_ENABLED`, default true) first in the `transfers` section, and the section banner says Impex is required, what the flag does and that it is on by default; `tests/Defaults` asserts the default.
+17. With `roster.transfers.enabled` false: starting an import or export, confirming an import and cancelling a transfer throw `TransfersUnavailableException` whose message names `roster.transfers.enabled`; Roster's flows are not registered with Impex's `FlowRegistry`; listing transfers still works. With it on (default) the flows are registered. These run as a feature test with per-test config; `tests/Modes/TransfersUnavailable/` and `tests/TransfersUnavailableTestCase.php` are deleted and `tests/Pest.php` no longer binds them.
+18. UPGRADE.md says Impex is now installed with Roster (run its migrations) and that `roster.transfers.enabled` replaces "leave Impex out"; CHANGELOG has the Breaking entry; README's CSV section, the Boost skill, CLAUDE.md and the `roster/testbench-environment` standard (no TransfersUnavailable mode) say the same.

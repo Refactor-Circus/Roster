@@ -21,3 +21,8 @@ Self-critique through three lenses, one after another.
 - Criteria 2 and 11 are structural; 2 is covered by criteria 4, 8 and 9's arch check, 11 by the suite booting at all.
 
 No architectural findings beyond the open question.
+
+## Recheck after D-001 to D-003 (2026-12-09)
+
+- D-001 landed: criterion 1 revised (Impex in `require`), criteria 15-18 added in the Addendum, Design "Transfers switch", tasks group 2; group 3 (docs) covers criterion 18.
+- D-002 and D-003 recorded; they confirm the spec's existing design (criteria 2, 4, 11).
