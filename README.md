@@ -20,7 +20,7 @@ Headless, Action-first user management for Laravel. Every operation is a single 
 - Access checked through Keystone's authorization contract and Laravel's Gate (`$user->can()`, `@can`): your Gate abilities and policies decide, or a role store such as [`refactor-circus/guardian`](https://github.com/Refactor-Circus/Guardian) adds roles at global, organization and team scope
 - Every change recorded in the suite-wide audit log of [`refactor-circus/keen`](https://github.com/Refactor-Circus/Keen), when installed
 - Impersonation through one-time links, with time limits, a banner, blocked abilities and a full audit trail (with refactor-circus/keen)
-- A JSON API (off by default) with an [OpenAPI 3.1 document](#openapi-document-and-typescript-client), a typed TypeScript client, and an MCP server whose tools answer with the same payloads
+- A JSON API (on by default, behind Passport's `auth:api`) with an [OpenAPI 3.1 document](#openapi-document-and-typescript-client), a typed TypeScript client, and an MCP server whose tools answer with the same payloads
 - Extension seams for other packages: single sign-on and SCIM provisioning per organization come from [`refactor-circus/guardian`](https://github.com/Refactor-Circus/Guardian) (see [SSO and SCIM](#sso-and-scim-refactor-circusguardian))
 
 ## Installation
@@ -52,7 +52,19 @@ Every table name is configurable under `roster.tables`, keyed by what it holds (
 
 The views (the plain invitation page and the impersonation banner) and translations can be published with `roster-views` and `roster-lang`.
 
-Roster has no admin screens in PHP. For a UI, install Atrium v2: it loads [Roster's Atrium module](#atrium-module), which talks to Roster's [HTTP API](#http-api-and-mcp), and brings its own access gate; turn the API on first (it is off by default).
+Roster has no admin screens in PHP. For a UI, install Atrium v2 (2.1 or later): it loads [Roster's Atrium module](#atrium-module), which talks to Roster's [HTTP API](#http-api-and-mcp), and brings its own access gate. The API is on by default.
+
+### Authentication (Passport)
+
+Roster's JSON API and MCP endpoint sign callers in with [Laravel Passport](https://laravel.com/docs/passport): their default middleware is `['api', 'auth:api', 'throttle:roster']`, and Composer installs `laravel/passport` with Roster. Install it as its docs say:
+
+1. `php artisan passport:install` (the encryption keys and the OAuth tables);
+2. give the `api` guard the `passport` driver in `config/auth.php`: `'api' => ['driver' => 'passport', 'provider' => 'users']`;
+3. add `HasApiTokens` (and the `OAuthenticatable` contract) to your user model. Roster's ready-made `UserModel` already has both.
+
+Atrium 2.1's page runs Passport's `CreateFreshApiToken` middleware, so Roster's module calls the API with Passport's `laravel_token` cookie and the page's CSRF token: a user signed in to the page is signed in to the API, with nothing to configure. A script or another origin sends a Passport access token in the `Authorization` header.
+
+To keep another guard, override the middleware in `config/roster.php` (`roster.routes.middleware`, and `roster.mcp.web.middleware` for the MCP endpoint), e.g. `['api', 'auth:sanctum', 'throttle:roster']`. Keep some authentication there: every route checks the caller's Roster abilities, which needs a signed-in user. The public [invitation lookup](#public-invitation-lookup) and the signed invitation page keep their own middleware and are not affected.
 
 Roster stands on [`refactor-circus/keystone`](https://github.com/Refactor-Circus/Keystone), the shared runtime of the Refactor Circus package suite, which Composer installs with it. Roster's Action events implement Keystone's `ActionStartingEvent` and `ActionFinishedEvent` contracts, so one listener hears every package of the suite.
 
@@ -235,7 +247,9 @@ How a check resolves, whichever implementation is bound:
 
 ### Authorization of Roster's own surfaces
 
-With `roster.authorization` on (the default), every API route and MCP tool needs a signed-in user holding the matching `roster.*` ability. Guests get a 401 and other users a 403. The one public route is the [invitation lookup](#public-invitation-lookup), where the token is the credential.
+With `roster.authorization.enabled` on (the default; `ROSTER_AUTHORIZATION_ENABLED`), every API route and MCP tool needs a signed-in user holding the matching `roster.*` ability. Guests get a 401 and other users a 403. The one public route is the [invitation lookup](#public-invitation-lookup), where the token is the credential.
+
+> **Security:** turning it off (`'authorization' => ['enabled' => false]`) lets every signed-in caller do everything: manage every user, organization and team. The route middleware still authenticates, so guests still get a 401. A plain `'authorization' => true|false` from a config published before v2.1 is still read.
 
 Roster defines no gate for a UI: Atrium v2 owns its own access gate, and a frontend of your own decides who may open it.
 
@@ -281,7 +295,7 @@ composer require refactor-circus/keen
 php artisan migrate
 ```
 
-To keep Roster out of the audit log while Keen is installed, set `roster.audit.enabled` to `false`: Keen records nothing of Roster's, and Roster offers no history. `Roster::auditing()` says whether Roster audits right now.
+To keep Roster out of the audit log while Keen is installed, set `roster.audit.enabled` (`ROSTER_AUDIT_ENABLED`) to `false`: Keen records nothing of Roster's, and Roster offers no history. `Roster::auditing()` says whether Roster audits right now.
 
 While it does, Roster teaches Keen about its records through refactor-circus/keystone's `AuditHooks`:
 
@@ -555,12 +569,33 @@ enum CustomerStatus: string implements Status
 
 ## HTTP API and MCP
 
-> **Security:** both are **off by default**: `roster.routes.enabled` defaults to `false`, and so do `roster.mcp.web.enabled` and `roster.mcp.local.enabled`. Every route and tool checks the caller's Roster abilities, but that needs an authenticated user, so add authentication middleware before enabling them.
+> **Security:** the API and the web MCP endpoint are **on by default**: `roster.routes.enabled` defaults to `true` (`ROSTER_ROUTES_ENABLED`), and so does `roster.mcp.web.enabled` (`ROSTER_MCP_WEB_ENABLED`). Both run behind Passport's `auth:api` guard (see [Authentication](#authentication-passport)), so install Passport, or put your own guard in the middleware; always keep an authentication middleware there. Every route and tool checks the caller's Roster abilities (see [Authorization](#authorization-of-rosters-own-surfaces)). The local stdio server, `php artisan mcp:start roster`, is on only when `APP_ENV=local` (`roster.mcp.local.enabled`, `ROSTER_MCP_LOCAL_ENABLED`).
 
 ```php
-'routes' => ['enabled' => true, 'prefix' => 'roster', 'middleware' => ['api', 'auth:sanctum', 'throttle:roster']],
-'mcp' => ['web' => ['enabled' => true, 'route' => 'mcp/roster', 'middleware' => ['api', 'auth:sanctum', 'throttle:roster']]],
+'routes' => [
+    'enabled' => filter_var(env('ROSTER_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    'prefix' => 'roster',
+    'middleware' => ['api', 'auth:api', 'throttle:roster'],
+],
+
+'mcp' => [
+    'web' => [
+        'enabled' => filter_var(env('ROSTER_MCP_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'route' => 'mcp/roster',
+        'middleware' => ['api', 'auth:api', 'throttle:roster'],
+    ],
+    'local' => [
+        'enabled' => filter_var(env('ROSTER_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local'), FILTER_VALIDATE_BOOLEAN),
+        'handle' => 'roster',
+    ],
+],
+
+'authorization' => [
+    'enabled' => filter_var(env('ROSTER_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+],
 ```
+
+To turn the API off, set `ROSTER_ROUTES_ENABLED=false` (the public invitation lookup goes with it); for the web MCP endpoint, `ROSTER_MCP_WEB_ENABLED=false`.
 
 The API is what a UI builds on, Atrium v2 included: besides one route per Action, it has a few read-only routes a UI needs, such as user and organization counts (`stats/*`), a typeahead search (`search/*`), and the public invitation lookup. Its shape is the committed [OpenAPI document](#openapi-document-and-typescript-client).
 
@@ -649,7 +684,7 @@ A user awaiting approval (`pending`) is not reactivated: approve them with `rost
 
 `GET /roster/invitations/{token}` (`roster.invitations.lookup`) shows an invitation to whoever holds its token, so a page of your own (`roster.invitations.accept_url`, Atrium v2's for one) can greet a guest who opened the email before they sign in. Unlike the rest of the API it needs no signed-in user, so it is built not to leak:
 
-- **Public, but only with the API.** It is registered only while `roster.routes.enabled` is `true`, under `roster.routes.prefix`, and wrapped in `roster.invitations.lookup_middleware` (default `['api', 'throttle:roster-invitation-lookup']`), never in `roster.routes.middleware`, so the authentication you add to the API does not apply to it. Don't add authentication to it: the guest is not signed in yet, and the token is the credential.
+- **Public, but only with the API.** It is registered only while `roster.routes.enabled` is `true`, under `roster.routes.prefix`, and wrapped in `roster.invitations.lookup_middleware` (default `['api', 'throttle:roster-invitation-lookup']`), never in `roster.routes.middleware`, so the API's `auth:api` does not apply to it. Don't add authentication to it: the guest is not signed in yet, and the token is the credential.
 - **Tokens can't be enumerated.** The route only matches tokens of 48 alphanumeric characters, so anything else is a 404 before any query runs. Roster looks the token up by its hash and never compares plain tokens. An unknown token and an expired, revoked, accepted or declined invitation, or one whose organization is deleted, all get the same 404 status and body.
 - **Rate-limited per IP.** The `roster-invitation-lookup` limiter allows `roster.rate_limit.invitation_lookups_per_minute` (default 10) requests per minute per IP, valid tokens or not, then answers 429. Null turns it off; don't, since it is what stops tokens being guessed.
 - **A minimal, uncached payload.** It answers only `{"data": {"email", "organization": {"name"}, "teams": [names, sorted], "expires_at"}}` (`email`, `organization.name`, `teams`, `expires_at`) with `Cache-Control: no-store`. It never holds the token, an id or slug, the inviter, the status or any other timestamp, and the two events the lookup dispatches never carry the token either.
@@ -663,10 +698,10 @@ The default API and MCP middleware include `throttle:roster`: 120 requests per m
 
 ## OpenAPI document and TypeScript client
 
-Roster commits an OpenAPI 3.1 document of its JSON API, `openapi.json` (title "Roster API", version 2.0.0), and a TypeScript client generated from it, in `client/`. Roster's own [Atrium v2 module](#atrium-module) uses them, and so can any frontend of yours.
+Roster commits an OpenAPI 3.1 document of its JSON API, `openapi.json` (title "Roster API", version 2.1.0), and a TypeScript client generated from it, in `client/`. Roster's own [Atrium v2 module](#atrium-module) uses them, and so can any frontend of yours.
 
 - **The document** has one operation per `roster.*` API route, the public invitation lookup included, and none for the web routes (the signed invitation page, impersonation and the signed transfer-file link). Each `operationId` is the route name (`roster.users.index`), and its single server is the relative `/roster`, so the paths are relative to your `roster.routes.prefix`. Response schemas are inferred by [Scramble](https://scramble.dedoc.co), so a few payloads are typed loosely (`object`) until resources export their schemas to it.
-- **The client** is the npm package `@refactor-circus/roster-client` (version 2.0.0), TypeScript source with no build step. `createRosterClient(options)` wraps [`openapi-fetch`](https://openapi-ts.dev/openapi-fetch/)'s `createClient<paths>()`, and the package re-exports the generated `paths` and `components` types:
+- **The client** is the npm package `@refactor-circus/roster-client` (version 2.1.0), TypeScript source with no build step. `createRosterClient(options)` wraps [`openapi-fetch`](https://openapi-ts.dev/openapi-fetch/)'s `createClient<paths>()`, and the package re-exports the generated `paths` and `components` types:
 
   ```ts
   import { createRosterClient, type components } from '@refactor-circus/roster-client';
@@ -680,7 +715,7 @@ Roster commits an OpenAPI 3.1 document of its JSON API, `openapi.json` (title "R
   ```
 
   `options` takes `baseUrl` and, optionally, `fetch`, `headers` and `credentials`.
-- **Installing it.** It is not published to npm, and npm cannot install a subdirectory of a git repository. With pnpm, pin a Roster tag and the folder: `pnpm add "github:Refactor-Circus/Roster#v2.0.0&path:/client"`. Install its dependencies (`openapi-fetch`) with it.
+- **Installing it.** It is not published to npm, and npm cannot install a subdirectory of a git repository. With pnpm, pin a Roster tag and the folder: `pnpm add "github:Refactor-Circus/Roster#v2.1.0&path:/client"`. Install its dependencies (`openapi-fetch`) with it.
 
 **Regenerating.** After changing a route, request or resource, run:
 
@@ -718,14 +753,14 @@ pnpm install
 pnpm typecheck && pnpm test && pnpm build
 ```
 
-and commit `dist/atrium/` (with `integration.json`) with the sources. The module builds against Atrium's SDK, `@refactor-circus/atrium` (a development dependency pinned to an Atrium commit). `tests/Feature/FrontendModuleTest.php` fails when `dist/atrium/build.json` no longer matches the sources, and CI's `ui` job rebuilds and fails on any diff in `dist/atrium`.
+and commit `dist/atrium/` (with `integration.json`) with the sources. The module builds against Atrium's SDK, `@refactor-circus/atrium` (a development dependency pinned to an Atrium 2.1 commit), so `dist/atrium/build.json` records shared API `2.0`: Atrium 2.1 loads it, and Atrium 2.0, which expects `1.x`, refuses it. `tests/Feature/FrontendModuleTest.php` fails when `dist/atrium/build.json` no longer matches the sources, and CI's `ui` job rebuilds and fails on any diff in `dist/atrium`.
 
 ## Cortex
 
 When [`refactor-circus/cortex`](https://github.com/Refactor-Circus/cortex) is installed, Roster registers its MCP server and every tool with Cortex. Nothing needs registering in your app. Cortex agents can then manage users, organizations and teams, and you can publish new versions of the server instructions and tool descriptions in Cortex.
 
 - Agents act as the **signed-in user**, so Roster's authorization checks apply. A run with no signed-in user is refused.
-- Limit what agents see with `roster.cortex.tools` (a list of tool names), or turn the integration off with `roster.cortex.enabled`.
+- Limit what agents see with `roster.cortex.tools` (a list of tool names), or turn the integration off with `roster.cortex.enabled` (`ROSTER_CORTEX_ENABLED`, on by default).
 
 Roster renders no UI for Cortex: Cortex's own screens are Cortex's.
 
@@ -913,7 +948,7 @@ The workbench is a demo app with seeded data and the JSON API turned on:
 composer serve
 ```
 
-It signs you in as the super-admin `admin@example.com` (password `password`) and opens `/`. You'll find organizations Acme and Globex with teams, members and a pending invitation, with no role store installed: the workbench grants `admin@example.com` every ability with a `Gate::before()`, as an app without a role store would. The JSON API is mounted at `/roster` (try `/roster/stats/users`). For a UI, point Atrium v2 at it. To run the MCP server over stdio:
+It signs you in as the super-admin `admin@example.com` (password `password`) and opens `/`. You'll find organizations Acme and Globex with teams, members and a pending invitation, with no role store installed: the workbench grants `admin@example.com` every ability with a `Gate::before()`, as an app without a role store would. The JSON API is mounted at `/roster` behind its default `auth:api`; the workbench registers Passport (making its keys on first boot) and signs the demo user in to the `api` guard as well, so try `/roster/stats/users` in the browser. For a UI, point Atrium v2 at it. To run the MCP server over stdio:
 
 ```bash
 php vendor/bin/testbench mcp:start roster

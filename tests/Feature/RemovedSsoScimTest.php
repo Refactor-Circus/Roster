@@ -112,7 +112,7 @@ it('defines no roster.sso. or roster.scim. ability', function (): void {
 });
 
 it('denies roster.sso.view to an organization admin who is not a super-admin', function (): void {
-    config()->set('roster.authorization', true);
+    config()->set('roster.authorization.enabled', true);
     withRoleStore();
     $admin = user();
     $acme = organization(attributes: ['name' => 'Acme']);

@@ -1,6 +1,6 @@
 {
   "name": "@refactor-circus/roster-client",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Typed fetch client for the Roster JSON API, generated from the package's openapi.json.",
   "license": "MIT",
   "private": true,

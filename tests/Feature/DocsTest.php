@@ -242,11 +242,13 @@ it('documents the security model of the public invitation lookup', function (): 
     }
 });
 
-it('says in the README that the HTTP API, and with it the lookup, is off by default', function (): void {
+it('says in the README that the HTTP API, and with it the lookup, is on by default behind auth:api', function (): void {
     $section = (string) markdownSection(readme(), 'HTTP API and MCP');
 
-    expect($section)->toContain('`roster.routes.enabled` defaults to `false`')
-        ->toContain("'routes' => ['enabled' => true")
+    expect($section)->toContain('`roster.routes.enabled` defaults to `true`')
+        ->toContain("env('ROSTER_ROUTES_ENABLED', true)")
+        ->toContain("env('ROSTER_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local')")
+        ->toContain('auth:api')
         ->and(markdownSection(readme(), 'Public invitation lookup'))->toContain('only while `roster.routes.enabled` is `true`');
 });
 
@@ -259,7 +261,7 @@ it('documents how to regenerate and consume the OpenAPI document and the client'
         '`openapi.json`', 'OpenAPI 3.1', 'operationId', 'route name', 'composer client:generate', 'workbench:openapi',
         'npm --prefix client run generate', 'npm --prefix client run typecheck', '`client/`',
         '@refactor-circus/roster-client', 'openapi-fetch', 'createRosterClient', 'baseUrl', 'credentials',
-        '`paths`', '`components`', 'sha256', 'OpenApiTest', '#v2.0.0&path:/client', 'Atrium v2',
+        '`paths`', '`components`', 'sha256', 'OpenApiTest', '#v2.1.0&path:/client', 'Atrium v2',
     ] as $needle) {
         expect($section)->toContain($needle);
     }

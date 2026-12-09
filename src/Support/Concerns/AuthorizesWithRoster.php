@@ -82,7 +82,7 @@ trait AuthorizesWithRoster
 
     /**
      * The authenticated user, passed to Actions that guard against acting on
-     * yourself - also with `roster.authorization` off, unlike the shared base.
+     * yourself - also with `roster.authorization.enabled` off, unlike the shared base.
      */
     protected function actor(): ?Model
     {

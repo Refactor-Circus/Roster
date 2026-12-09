@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Roster\Tests;
 
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Foundation\Testing\DatabaseTransactionsManager;
 use Illuminate\Support\Facades\Artisan;
 use Laravel\Mcp\Server\McpServiceProvider;
+use Laravel\Passport\PassportServiceProvider;
 use LogicException;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Impex\ImpexServiceProvider;
@@ -17,6 +20,7 @@ use RefactorCircus\Keystone\Authorization\NullRoles;
 use RefactorCircus\Roster\RosterServiceProvider;
 use RefactorCircus\Roster\Support\Authorization\ImpersonationAwarePermissions;
 use ReflectionProperty;
+use RuntimeException;
 use Workbench\App\Models\User;
 
 use function Orchestra\Testbench\default_migration_path;
@@ -29,6 +33,14 @@ abstract class TestCase extends Orchestra
      * @var array<string, true>
      */
     private static array $migrated = [];
+
+    /**
+     * The RSA key pair Passport signs and checks access tokens with, made
+     * once per process (`passport:keys` writes one to storage/).
+     *
+     * @var array{private: string, public: string}|null
+     */
+    private static ?array $passportKeys = null;
 
     /**
      * Roster runs on Keystone's defaults unless a test binds a role store
@@ -55,14 +67,42 @@ abstract class TestCase extends Orchestra
     protected function getPackageProviders($app): array
     {
         return [
+            PassportServiceProvider::class,
             McpServiceProvider::class,
             ImpexServiceProvider::class,
             RosterServiceProvider::class,
         ];
     }
 
+    /**
+     * Sign the user in as a host's browser is: to the session and to the
+     * API's `api` guard (`auth:api`, Passport, the default
+     * `roster.routes.middleware` and `roster.mcp.web.middleware`). A named
+     * guard signs in to that guard alone.
+     *
+     * @param  string|null  $guard
+     */
+    public function be(Authenticatable $user, $guard = null): static
+    {
+        parent::be($user, $guard);
+
+        if ($guard === null) {
+            $this->app?->make(AuthFactory::class)->guard('api')->setUser($user);
+        }
+
+        return $this;
+    }
+
     protected function defineEnvironment($app): void
     {
+        // Passport's install: the API's `auth:api` guard on the `passport`
+        // driver, and the keys `passport:keys` would write.
+        $keys = self::passportKeys();
+
+        $app['config']->set('auth.guards.api', ['driver' => 'passport', 'provider' => 'users']);
+        $app['config']->set('passport.private_key', $keys['private']);
+        $app['config']->set('passport.public_key', $keys['public']);
+
         // Impex and Cortex are dev dependencies; their own dashboard
         // registration is no part of Roster, so it stays off here.
         $app['config']->set('impex.ui.enabled', false);
@@ -76,10 +116,11 @@ abstract class TestCase extends Orchestra
         // and the workbench's .env (BCRYPT_ROUNDS=12) would otherwise leak in.
         $app['config']->set('hashing.bcrypt.rounds', 4);
         $app['config']->set('roster.users.model', User::class);
-        // Surface tests need the API mounted; DefaultsTest covers it being off.
-        $app['config']->set('roster.routes.enabled', true);
         // Surface tests cover behaviour; tests/Authorization turns it back on.
-        $app['config']->set('roster.authorization', false);
+        $app['config']->set('roster.authorization.enabled', false);
+        // The same for authentication: surface tests call the API as guests,
+        // without the default `auth:api`, which tests/Authorization keeps.
+        $app['config']->set('roster.routes.middleware', ['api', 'throttle:roster']);
         // Impex runs drive inline on the sync queue, so a CSV import or
         // export completes (or parks on its confirmation) within the call.
         $app['config']->set('queue.default', 'sync');
@@ -160,5 +201,24 @@ abstract class TestCase extends Orchestra
     private function databaseFile(): string
     {
         return sys_get_temp_dir().'/roster-tests-'.md5($this->schemaKey()).'-'.(getenv('TEST_TOKEN') ?: '0').'.sqlite';
+    }
+
+    /**
+     * @return array{private: string, public: string}
+     */
+    private static function passportKeys(): array
+    {
+        if (self::$passportKeys !== null) {
+            return self::$passportKeys;
+        }
+
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $details = $key === false ? false : openssl_pkey_get_details($key);
+
+        if ($key === false || $details === false || ! openssl_pkey_export($key, $private) || ! is_string($private) || ! is_string($details['key'] ?? null)) {
+            throw new RuntimeException('Could not make an RSA key pair for Passport: '.openssl_error_string());
+        }
+
+        return self::$passportKeys = ['private' => $private, 'public' => $details['key']];
     }
 }

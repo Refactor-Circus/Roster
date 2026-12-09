@@ -99,3 +99,15 @@ it('needs roster.audit.view for the shared history route', function (): void {
 
     $this->getJson(route('roster.history.index'))->assertNotFound();
 });
+
+it('lets every signed-in user through with authorization off, but still not guests', function (): void {
+    config()->set('roster.authorization.enabled', false);
+    authorizationWorld();
+
+    $this->actingAs(user())->getJson(route('roster.users.index'))->assertOk();
+    $this->actingAs(user())->getJson(route('roster.organizations.members.index', 'acme'))->assertOk();
+
+    auth()->forgetGuards();
+
+    $this->getJson(route('roster.users.index'))->assertUnauthorized();
+});

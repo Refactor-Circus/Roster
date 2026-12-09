@@ -129,11 +129,11 @@ it('documents no web route', function (): void {
         ->and(array_intersect($web, $operationIds))->toBe([]);
 });
 
-it('is an OpenAPI 3.1 document of the Roster API 2.0.0', function (): void {
+it('is an OpenAPI 3.1 document of the Roster API 2.1.0', function (): void {
     $document = rosterJsonFile('openapi.json');
 
     expect($document['openapi'])->toStartWith('3.1')
-        ->and($document['info'])->toMatchArray(['title' => 'Roster API', 'version' => '2.0.0']);
+        ->and($document['info'])->toMatchArray(['title' => 'Roster API', 'version' => '2.1.0']);
 });
 
 it('matches a fresh export of the workbench', function (): void {
@@ -192,7 +192,7 @@ it('describes the client package', function (): void {
     $package = rosterJsonFile('client/package.json');
 
     expect($package['name'])->toBe('@refactor-circus/roster-client')
-        ->and($package['version'])->toBe('2.0.0')
+        ->and($package['version'])->toBe('2.1.0')
         ->and($package['dependencies'])->toHaveKey('openapi-fetch')
         ->and($package['devDependencies'])->toHaveKeys(['openapi-typescript', 'typescript'])
         ->and($package['devDependencies'])->not->toHaveKey('openapi-fetch')

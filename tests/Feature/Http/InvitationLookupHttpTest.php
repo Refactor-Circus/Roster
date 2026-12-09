@@ -32,7 +32,7 @@ function lookUpInvitation(string $token, string $ip = '127.0.0.1'): TestResponse
 }
 
 it('shows a guest holding the token what the invitation is for', function (): void {
-    config()->set('roster.authorization', true);
+    config()->set('roster.authorization.enabled', true);
     $organization = organization(attributes: ['name' => 'Acme']);
     $zeta = app(CreateTeamAction::class)->execute($organization, new CreateTeamData(name: 'Zeta'));
     $alpha = app(CreateTeamAction::class)->execute($organization, new CreateTeamData(name: 'Alpha'));

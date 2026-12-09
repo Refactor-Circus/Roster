@@ -80,7 +80,7 @@ function exampleApprover(OrganizationModel $organization): User
 }
 
 beforeEach(function (): void {
-    config(['roster.authorization' => true]);
+    config(['roster.authorization.enabled' => true]);
 });
 
 it('runs the registration lines the README shows', function (): void {

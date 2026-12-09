@@ -60,7 +60,7 @@ class RosterServiceProvider extends PackageServiceProvider
     private const string CHANGES_CONTEXT = '/^RefactorCircus\\\\Roster\\\\Domains\\\\(Organization|Team|Invitation|User)\\\\Events\\\\/';
 
     /**
-     * Roster checks every call by default: `roster.authorization` is on
+     * Roster checks every call by default: `roster.authorization.enabled` is on
      * unless an application turns it off. The shared history route and tool
      * need `roster.audit.view` globally.
      */

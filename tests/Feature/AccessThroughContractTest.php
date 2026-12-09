@@ -19,7 +19,7 @@ use RefactorCircus\Roster\Support\Authorization\ImpersonationAwarePermissions;
 use RefactorCircus\Roster\Support\Authorization\Resources;
 
 beforeEach(function (): void {
-    config()->set('roster.authorization', true);
+    config()->set('roster.authorization.enabled', true);
 });
 
 it('lives in Support\Authorization, without the roles resource', function (): void {

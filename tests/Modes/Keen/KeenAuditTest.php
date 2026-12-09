@@ -170,7 +170,7 @@ it('serves Roster\'s history once Keen is installed, behind roster.audit.view', 
         ->assertOk()
         ->assertJsonPath('data.0.action', 'user.suspended');
 
-    config()->set('roster.authorization', true);
+    config()->set('roster.authorization.enabled', true);
 
     $this->actingAs(user())->getJson(route('roster.history.index'))->assertForbidden();
 
@@ -183,7 +183,7 @@ it('serves Roster\'s history once Keen is installed, behind roster.audit.view', 
 
 it('offers the history tool once Keen is installed, behind roster.audit.view', function (): void {
     app(SuspendUserAction::class)->execute(user());
-    config()->set('roster.authorization', true);
+    config()->set('roster.authorization.enabled', true);
 
     mcpTool(ListRosterHistoryTool::class)->assertHasErrors(['Unauthorized.']);
 
