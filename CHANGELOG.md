@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Roster/compare/v2.1.0...main)
 
-## [v2.1.0](https://github.com/Refactor-Circus/Roster/compare/v2.0.0...v2.1.0) - Unreleased
+## [v2.1.0](https://github.com/Refactor-Circus/Roster/compare/v2.0.0...v2.1.0) - 2026-12-09
 
 Roster 2.1 follows [Atrium 2.1](https://github.com/Refactor-Circus/Atrium), which rebuilds its front end on Nuxt 4 and signs its API in through Laravel Passport. Roster's Atrium module is rebuilt against the 2.1 SDK, and Roster's own JSON API and MCP endpoint now sign callers in with Passport's `auth:api` by default, so Atrium 2.1's page reaches them with the same Passport cookie it uses for its own API.
 
