@@ -1,6 +1,16 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Roster/compare/v3.0.1...HEAD)
+## [Unreleased](https://github.com/Refactor-Circus/Roster/compare/v3.0.2...HEAD)
+
+### Changed
+
+- Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
+
+### Fixed
+
+- Composer no longer ignores `PKSA-4hy6-m98j-dz9f`, `PKSA-8qx3-n5y5-vvnd`, `PKSA-88pq-9bwm-q4nh`: Packagist has corrected those advisories' version ranges, so the ignore entries are no longer needed.
+
+## [v3.0.2](https://github.com/Refactor-Circus/Roster/compare/v3.0.1...v3.0.2) - 2026-12-10
 
 ### Changed
 
@@ -82,6 +92,7 @@ Roster is now a JSON API and MCP package only. Its Atrium dashboard is gone; its
 ### Breaking
 
 - **The Atrium dashboard is removed; Roster's UI is now Atrium v2.** Roster no longer registers anything with Atrium, names no Atrium class, and needs no Atrium at all. Install [Atrium v2](https://github.com/Refactor-Circus/Atrium) for the screens, widgets and search, which it builds on Roster's HTTP API (turn the API on with `roster.routes.enabled`). Upgrading:
+  
   - **Removed classes**, everything under `RefactorCircus\Roster\Atrium`: `RosterPlugin`, `AtriumServiceProvider`, `ScreenAccess`, `Badges`, `InvitationPage` (Atrium's invitation page), `Features\RosterSupportFeature`, `Http\Controllers\Concerns\AuthorizesScreens` and the eight UI controllers (`UserUiController`, `OrganizationUiController`, `TeamUiController`, `RoleUiController`, `PermissionUiController`, `ImpersonationUiController`, `TransferUiController`, `InvitationUiController`). `RosterServiceProvider::$withoutAtrium` is gone too. Nothing replaces them in Roster; code that used `ScreenAccess::allows()` checks `Authorizer::check()` or `$user->can()` instead.
   - **Removed routes**: every `atrium.roster.*` route (`atrium.roster.users.index`, `atrium.roster.organizations.show`, ...). `route()` calls to them throw. Atrium v2 has its own.
   - **Removed views**: everything under `resources/views/ui` (the screens, widgets, partials, and the Atrium invitation page and banner). Roster keeps three plain views: `invitations/show`, `impersonation-banner` and `partials/impersonation-banner-plain`. `@include('roster::impersonation-banner')` always renders the plain banner now. Apps that published `roster-views` should delete their copies of `ui/` and re-publish (`php artisan vendor:publish --tag="roster-views" --force`). The signed invitation page always renders through `Domains\Invitation\Contracts\InvitationPage`, bound to `PlainInvitationPage`; bind your own to change it, or set `roster.invitations.accept_url`.
@@ -93,6 +104,7 @@ Roster is now a JSON API and MCP package only. Its Atrium dashboard is gone; its
   - **Links that pointed at Atrium**: the approvers' "waiting for approval" email links to the new `roster.users.approvals.review_url` (`{user}` replaced by the route key), and has no button while it is `null` (the default); it linked to Atrium's user page. Leaving impersonation returns to `roster.impersonation.return_to`, or `/` when that is unset; it fell back to Atrium's user page.
   
 - **Roles and permissions move out of Roster, behind Keystone's authorization contract.** Roster deletes its Role and Permission domains and checks every ability through `RefactorCircus\Keystone\Authorization\Contracts\Permissions`, reading and writing roles through `Contracts\Roles`. A role store, such as [`refactor-circus/guardian`](https://github.com/Refactor-Circus/Guardian) `^2.0`, provides roles; without one, Keystone's Gate fallback (`GatePermissions`, `NullRoles`) lets the host's Gate abilities and policies decide. Roster declares its `roster.*` abilities in Keystone's `Abilities` registry (every former built-in permission except `roster.roles.view`, `roster.roles.manage` and `roster.roles.assign`, which are the role store's own). Upgrading:
+  
   - **Removed routes**: `roster.roles.*` (`GET`/`POST /roles`, `GET`/`PATCH`/`DELETE /roles/{role}`), `roster.permissions.*` (`GET`/`POST /permissions`, `PATCH`/`DELETE /permissions/{permission}`), `roster.users.roles.*` (`GET`/`POST /users/{user}/roles`, `DELETE /users/{user}/roles/{assignment}`), `roster.users.permissions` (`GET /users/{user}/permissions`) and `roster.organizations.role-assignments.index` (`GET /organizations/{organization}/role-assignments`, added earlier in this release and withdrawn). `openapi.json` and the client no longer have them.
   - **Removed MCP tools**: `list-permissions-tool`, `create-permission-tool`, `update-permission-tool`, `delete-permission-tool`, `list-roles-tool`, `show-role-tool`, `create-role-tool`, `update-role-tool`, `delete-role-tool`, `list-role-assignments-tool`, `assign-role-tool`, `revoke-role-tool` and `list-user-permissions-tool`.
   - **Removed commands**: `roster:sync-permissions` and `roster:grant-super-admin`. Without a role store, name super-admins with a `super-admin` Gate ability.
@@ -105,13 +117,18 @@ Roster is now a JSON API and MCP package only. Its Atrium dashboard is gone; its
   - **Without Guardian**, define the abilities your users need with Laravel's Gate, for example `Gate::define('roster.users.view', fn ($user) => $user->is_staff)` and `Gate::define('super-admin', ...)`. An organization's owner still holds every ability in it except the global-only ones.
   
 - **`Users::STATUS_COUNTS_CACHE` is now `roster:user-status-counts`.** The cached user-status counts live under the new key (they still last a minute and are forgotten when a user action finishes); code that forgot the old key should forget the constant.
+  
 - **The browser test suite is removed**, with `composer test:browser`, `pestphp/pest-plugin-browser`, Playwright (the root `package.json`) and the `without-atrium` CI job. `composer test` covers the package.
+  
 
 ### Added
 
 - **Ships its Atrium module.** Roster's Atrium v2 front end (pages, widgets, tabs, settings panel, search and live resolvers) now lives in Roster: Vue sources in `atrium/`, built into the committed `dist/atrium/` and declared in `composer.json`'s `extra.atrium`, which Atrium v2 discovers and injects into its page. Roster also declares its Atrium integration (navigation, widgets, search sources and screens) in a JSON manifest, `atrium/src/integration.json`, built to `dist/atrium/integration.json` and named by `extra.atrium.integration`; Atrium holds no PHP of Roster's. JavaScript only: Roster still requires no Atrium and its PHP names none. Rebuild with `pnpm build` in `atrium/`.
+  
 - **The Atrium module is built from Nuxt UI.** Its lists are `UTable`s, its forms `UForm`s with `USelect`, `UCheckbox` and `UFileUpload` fields, its empty states `UEmpty`, its headers `AtriumPageHeader`; no raw `<button>`, `<input>`, `<select>`, `<table>` or `<a href>` is left, and `atrium/test/nuxt-ui-guard.test.ts` keeps it so.
+  
 - **API endpoints for a UI**, in the existing API group (`roster.routes.prefix`, off until `roster.routes.enabled` is true):
+  
   - `GET {prefix}/invitations/{token}` (`roster.invitations.lookup`): a public, token-only lookup of a pending invitation (`email`, `organization.name`, sorted team names, `expires_at`) for an invitation page a guest opens. Every unusable token gets the same 404, malformed tokens never reach the database, answers carry `Cache-Control: no-store`, and its events never carry the token. It has its own middleware, `roster.invitations.lookup_middleware` (default `['api', 'throttle:roster-invitation-lookup']`), never `roster.routes.middleware`, and its own per-IP limiter.
   - `GET {prefix}/stats/users` (`roster.stats.users`): the total and the count per user status, cached for a minute; global `roster.users.view`.
   - `GET {prefix}/stats/organizations` (`roster.stats.organizations`): organizations, teams and pending invitations; global `roster.organizations.view`.
@@ -121,10 +138,15 @@ Roster is now a JSON API and MCP package only. Its Atrium dashboard is gone; its
   - Each calls one Action, with its Data and starting and finished events (the new `LookUpInvitationAction`, `ShowUserStatsAction`, `SearchUsersAction`, `ShowOrganizationStatsAction`, `SearchOrganizationsAction`).
   
 - **MCP tools** `show-user-stats-tool` and `show-organization-stats-tool`, answering the same payloads as the stats endpoints, with output schemas.
+  
 - **Config keys**: `roster.invitations.lookup_middleware`, `roster.rate_limit.invitation_lookups_per_minute` (default 10, per IP; null turns it off) and `roster.users.approvals.review_url` (default `null`).
+  
 - **`openapi.json`**: the committed OpenAPI 3.1 document of the JSON API ("Roster API" 2.0.0), one operation per API route with the route name as `operationId`, exported from the workbench with Scramble (a dev dependency only).
+  
 - **The TypeScript client** `@refactor-circus/roster-client` 2.0.0 in `client/`: TypeScript source generated from `openapi.json` (`client/src/schema.d.ts`), and `createRosterClient({ baseUrl, fetch?, headers?, credentials? })` on `openapi-fetch`. Not published to npm; with pnpm, install `github:Refactor-Circus/Roster#v2.0.0&path:/client`.
+  
 - **`composer client:generate`** regenerates both. `tests/Feature/OpenApiTest.php` fails when either is out of date, and CI's `client` job type-checks the client and fails on any diff it leaves.
+  
 
 ## [v0.1.0](https://github.com/Refactor-Circus/Roster/commits/v0.1.0) - 2026-10-30
 
@@ -189,7 +211,9 @@ Roster is now a JSON API and MCP package only. Its Atrium dashboard is gone; its
 ### Added
 
 - **Screen extensions on every Roster screen.** With refactor-circus/atrium installed, each Roster dashboard screen (users, organizations, teams, roles, permissions, impersonations, imports and exports, and the invitation page) declares itself to Atrium's screen extensions registry, so apps and packages add their own tabs and sections (`header.actions`, `before`, `after`, `aside` on a record's page, `row.actions` in each list row) from `boot()` with `Atrium::screens()`, shown only to those allowed through a Roster `permission()` (checked by the new `ScreenAccess::allowsOn()`), an `authorize()` closure or an explicit `public()`. See "Screen extensions" in the README.
+  
 - **Extension seams for other packages.** Packages add to Roster from a provider's `boot()`, and Roster's own SSO and SCIM domains use the same seams. See "Extending Roster" in the README.
+  
   - `Domains\Permission\Services\Resources::resource($prefix, $model)`: the model's Gate policy answers permissions named `{prefix}.{verb}` in every Roster check (API, MCP, `ScreenAccess`, `@rosterCan`). A registered model without a policy throws `InvalidArgumentException` naming the resource on first use.
   - `Domains\Permission\Services\PermissionCatalogue::permission($name, $description, $grantTo)`: system permissions, created by the role migration, `BuiltInRoles::sync()` and `roster:sync-permissions`, and granted to the named built-in roles only when the sync creates them. Existing roles never gain them automatically. `roster:sync-permissions` now warns about system permissions nothing registers, and keeps them.
   - `Domains\Organization\Services\MembershipSources::register($source, $label)`, with `MembershipModel::sourceEnum()`.
@@ -199,12 +223,19 @@ Roster is now a JSON API and MCP package only. Its Atrium dashboard is gone; its
   - Audit context is not a Roster API: packages register on refactor-circus/keystone's `AuditHooks`, as the SCIM domain does.
   
 - **Configurable statuses, and statuses on organizations and teams.** The new `roster.statuses` config key names the string-backed enum each record's status uses: `users` (implementing the new `Contracts\AccountStatus`, which names the cases the approval, suspension and deactivation flows use and whether a status `allowsAccess()`), `organizations` and `teams` (implementing `Contracts\Status`: label, Atrium badge, default). Organizations and teams gain `status`, `status_reason` and `status_changed_at` (new migration; existing rows take the configured default), defaulting to the new `OrganizationStatus` / `TeamStatus` enums (`active`, `inactive`). Set them through the create, update and sync Data (`status`, `status_reason`), the API, MCP tools and Atrium's Settings forms; filter lists by `status`; read them in the organization and team resources. They are stored and shown only: Roster grants and refuses nothing by them. `Support\Statuses` resolves the configured enums.
+  
 - **MCP output schemas.** Every tool that answers with structured content declares an `outputSchema()`, built from its resource's new `schema()` (fields, types, nullability and enum values), so agents know the shape before calling. Responses come from the resources' `toStructuredResponse()` (refactor-circus/keystone's resource base, which every Roster resource now extends); the payloads are unchanged. The `respondWith…()` helpers on the MCP request bases are gone.
+  
 - **Configurable policies for every model**, registered with the Gate from the new `roster.policies` config key (one bundled policy per model, in each domain's `Policies` namespace, on `Support\Policies\Policy`). Roster's API, MCP tools and Atrium screens now ask them: permission `roster.{resource}.{verb}` is answered by the policy of the resource's model, by the camel-cased verb (`roster.users.manage-status` asks `UserPolicy::manageStatus()`), with the model's class, the organization or team in scope and the user the call is about. The bundled policies answer with Roster's permissions, so behaviour is unchanged until a policy is swapped. `Authorizer::permits()` is the permission-only check they use.
+  
 - **Configurable table names**: every table, pivot included, is named under the new `roster.tables` config key and read by the migrations, models, validation rules and queries through `Support\Tables`. Keys a published config leaves out keep their default.
+  
 - **Model lifecycle events**: every model dispatches a class-based event for each Eloquent hook (`TeamCreatingEvent`, `OrganizationTrashedEvent`, ...; the soft-delete hooks on `OrganizationModel` and `UserModel`), implementing Keystone's `ModelLifecycleEvent`.
+  
 - Starting and finished events for the CSV import and export steps: `ImportValidatingActionEvent` / `ImportValidatedActionEvent`, `ImportRowApplyingActionEvent` / `ImportRowAppliedActionEvent` (per row, as the confirmer), `ExportBuildingActionEvent` / `ExportBuiltActionEvent` and `TransferFinishingActionEvent` before the existing `TransferFinishedActionEvent`. With refactor-circus/keen installed, a confirmed import now also records one entry per row.
+  
 - The package's section in Atrium's sidebar rail has its own icon (`user-group`) and a fixed place in the rail.
+  
 
 ### Changed
 
