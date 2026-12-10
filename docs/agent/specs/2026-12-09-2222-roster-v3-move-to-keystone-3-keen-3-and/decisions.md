@@ -17,3 +17,15 @@
 - Rationale: Keen's default without a rule is deny (whole history needs `keen.entries.view` or `viewAuditLog`); the package's own ability keeps Roster's 2.x behaviour for its readers.
 - Date: 2026-12-09
 - Raised by: shape (decision taken in the spec, confirmed by the user as the suite rule)
+
+## D-004: Tests that pick the package's routes by name prefix count Keen's `{key}.history.index`; how do they tell them apart?
+- Choice: A route belongs to the package when its controller class is under the package's namespace, not when its name starts with `{key}.`. No hard-coded exclusion of Keen's route. Test files that need this change may be edited even when outside the group's file list.
+- Rationale: user asked for the root fix across the suite (Atrium D-004, PennantPlus D-010): Keen registers routes in each package's group, so name prefixes no longer mean ownership.
+- Date: 2026-12-09
+- Raised by: build (Atrium, applied suite-wide)
+
+## D-005: Tests that assert a fixed count of the server's declared tools break when the history tool class goes; how to fix them?
+- Choice: Drop fixed counts of `TOOLS` where the count only guards against an empty selection (use `->not->toBeEmpty()` or assert the real property); where the count is the point, update it and say the history tool is now Keen's.
+- Rationale: user asked for the root fix (Impex D-003): the history tool is still served, by Keen through McpHooks; only the declared list shrinks.
+- Date: 2026-12-09
+- Raised by: build (Impex, applied suite-wide)
