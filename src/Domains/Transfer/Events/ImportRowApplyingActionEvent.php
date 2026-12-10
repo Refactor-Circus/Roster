@@ -6,8 +6,8 @@ namespace RefactorCircus\Roster\Domains\Transfer\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
-use RefactorCircus\Keystone\Contracts\ActionStartingEvent;
 use RefactorCircus\Keen\Contracts\UnauditedActionEvent;
+use RefactorCircus\Keystone\Contracts\ActionStartingEvent;
 use RefactorCircus\Roster\Domains\Transfer\Models\TransferModel;
 
 /**

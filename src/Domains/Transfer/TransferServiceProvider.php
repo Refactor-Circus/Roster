@@ -41,8 +41,9 @@ class TransferServiceProvider extends ServiceProvider
     }
 
     /**
-     * Register the import and export flows with Impex, when it is installed,
-     * and mark a transfer failed if its run fails.
+     * While `roster.transfers.enabled` is on, register the import and export
+     * flows with Impex and mark a transfer failed if its run fails. Off,
+     * neither is registered: no new transfer can start.
      *
      * The flows keep their `RefactorCircus\Roster\Transfers\Flows` class names: Impex
      * stores them on every run and batch, and replays in-flight runs by them.

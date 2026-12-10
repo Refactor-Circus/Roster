@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Server\Registrar;
+use RefactorCircus\Impex\Domains\Flow\Services\FlowRegistry;
 use RefactorCircus\Keystone\Testing\ConfigShape;
+use RefactorCircus\Roster\Domains\Transfer\Services\Transfers;
 use RefactorCircus\Roster\Support\Authorization\Authorizer;
 
 it('follows the suite config pattern', function (): void {
@@ -30,40 +32,41 @@ it('serves the web MCP endpoint by default, behind auth:api', function (): void 
         ->and(config('roster.mcp.web.middleware'))->toContain('auth:api');
 });
 
-/**
- * Run `$callback` with an environment variable set in every place Laravel's
- * `env()` reads it, then put it back.
- *
- * @template T
- *
- * @param  Closure(): T  $callback
- * @return T
- */
-function withEnvironmentVariable(string $name, string $value, Closure $callback): mixed
-{
-    $previous = [getenv($name), $_ENV[$name] ?? null, $_SERVER[$name] ?? null];
+it('turns CSV import and export on by default, with Roster\'s flows registered', function (): void {
+    expect(config('roster.transfers.enabled'))->toBeTrue()
+        ->and(app(Transfers::class)->available())->toBeTrue()
+        ->and(app(FlowRegistry::class)->has(Transfers::IMPORT_FLOW))->toBeTrue()
+        ->and(app(FlowRegistry::class)->has(Transfers::EXPORT_FLOW))->toBeTrue();
+});
 
-    putenv($name.'='.$value);
-    $_ENV[$name] = $_SERVER[$name] = $value;
+it('reads ROSTER_TRANSFERS_ENABLED as a boolean', function (string $env, bool $enabled): void {
+    /** @var array{transfers: array{enabled: bool}} $config */
+    $config = withEnvironmentVariable('ROSTER_TRANSFERS_ENABLED', $env, fn (): array => require dirname(__DIR__, 2).'/config/roster.php');
 
-    try {
-        return $callback();
-    } finally {
-        putenv($previous[0] === false ? $name : $name.'='.$previous[0]);
+    expect($config['transfers']['enabled'])->toBe($enabled);
+})->with([
+    'false' => ['false', false],
+    '0' => ['0', false],
+    'true' => ['true', true],
+]);
 
-        if ($previous[1] === null) {
-            unset($_ENV[$name]);
-        } else {
-            $_ENV[$name] = $previous[1];
-        }
+it('lists transfers.enabled first in the transfers section', function (): void {
+    /** @var array{transfers: array<string, mixed>} $config */
+    $config = require dirname(__DIR__, 2).'/config/roster.php';
 
-        if ($previous[2] === null) {
-            unset($_SERVER[$name]);
-        } else {
-            $_SERVER[$name] = $previous[2];
-        }
-    }
-}
+    expect(array_key_first($config['transfers']))->toBe('enabled');
+});
+
+it('says in the transfers banner that Impex is required and the switch is on by default', function (): void {
+    $source = (string) file_get_contents(dirname(__DIR__, 2).'/config/roster.php');
+    $banner = preg_match("/\| CSV Import and Export\n(.*?)\*\/\s*'transfers' =>/s", $source, $match) === 1 ? $match[1] : '';
+
+    expect($banner)->toContain('refactor-circus/impex')
+        ->toContain('installed with Roster')
+        ->toContain('ROSTER_TRANSFERS_ENABLED')
+        ->toContain('On by default')
+        ->not->toContain('optional');
+});
 
 it('turns the local MCP server on only when APP_ENV is local', function (string $env, bool $local): void {
     /** @var array{mcp: array{local: array{enabled: bool}}} $config */

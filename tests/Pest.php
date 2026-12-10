@@ -24,7 +24,6 @@ use RefactorCircus\Roster\Tests\KeenTestCase;
 use RefactorCircus\Roster\Tests\RenamedTablesTestCase;
 use RefactorCircus\Roster\Tests\TestCase;
 use RefactorCircus\Roster\Tests\TraitlessTestCase;
-use RefactorCircus\Roster\Tests\TransfersUnavailableTestCase;
 use RefactorCircus\Roster\Tests\UlidTestCase;
 use Workbench\App\Models\User;
 use Workbench\Database\Factories\UserFactory;
@@ -37,8 +36,43 @@ uses(TraitlessTestCase::class)->in('Modes/Traitless');
 uses(UlidTestCase::class)->in('Modes/Ulid');
 uses(TestCase::class)->in('Modes/Owned');
 uses(KeenTestCase::class)->in('Modes/Keen');
-uses(TransfersUnavailableTestCase::class)->in('Modes/TransfersUnavailable');
 uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
+
+/**
+ * Run `$callback` with an environment variable set in every place Laravel's
+ * `env()` reads it, then put it back: for a test that reads the config file,
+ * or boots the application again, as a host with that `.env` value does.
+ *
+ * @template T
+ *
+ * @param  Closure(): T  $callback
+ * @return T
+ */
+function withEnvironmentVariable(string $name, string $value, Closure $callback): mixed
+{
+    $previous = [getenv($name), $_ENV[$name] ?? null, $_SERVER[$name] ?? null];
+
+    putenv($name.'='.$value);
+    $_ENV[$name] = $_SERVER[$name] = $value;
+
+    try {
+        return $callback();
+    } finally {
+        putenv($previous[0] === false ? $name : $name.'='.$previous[0]);
+
+        if ($previous[1] === null) {
+            unset($_ENV[$name]);
+        } else {
+            $_ENV[$name] = $previous[1];
+        }
+
+        if ($previous[2] === null) {
+            unset($_SERVER[$name]);
+        } else {
+            $_SERVER[$name] = $previous[2];
+        }
+    }
+}
 
 /**
  * Call a Roster tool as an MCP client does, through tool search, with its

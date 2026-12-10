@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use LogicException;
 use RefactorCircus\Impex\Domains\Batch\Models\BatchModel;
-use RefactorCircus\Impex\Impex;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Domains\Transfer\Enums\TransferStatus;
 use RefactorCircus\Roster\Domains\Transfer\Enums\TransferType;
@@ -31,7 +31,8 @@ use RefactorCircus\Roster\Support\Authorization\Authorizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * CSV import and export, run as Impex flows. Impex is optional.
+ * CSV import and export, run as Impex flows. Impex is installed with Roster;
+ * `roster.transfers.enabled` switches new transfers off.
  */
 class Transfers
 {
@@ -39,9 +40,15 @@ class Transfers
 
     public const string EXPORT_FLOW = 'roster:export';
 
+    /**
+     * Whether new imports and exports may start, be confirmed or be
+     * cancelled: `roster.transfers.enabled`, on unless set false (env
+     * strings such as `"false"` included). Earlier transfers can still be
+     * listed, shown and downloaded while it is off.
+     */
     public function available(): bool
     {
-        return class_exists(Impex::class);
+        return app(PackageRegistry::class)->get('roster')->flag('transfers.enabled', true);
     }
 
     public function ensureAvailable(): void
@@ -85,7 +92,7 @@ class Transfers
      */
     public function progress(TransferModel $transfer): ?array
     {
-        if (! $this->available() || $transfer->impex_run_id === null) {
+        if ($transfer->impex_run_id === null) {
             return null;
         }
 
@@ -109,7 +116,7 @@ class Transfers
     {
         $transfers = collect($transfers)->filter(fn (TransferModel $transfer): bool => $transfer->impex_run_id !== null);
 
-        if (! $this->available() || $transfers->isEmpty()) {
+        if ($transfers->isEmpty()) {
             return;
         }
 

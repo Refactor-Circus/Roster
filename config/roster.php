@@ -172,9 +172,18 @@ return [
     |--------------------------------------------------------------------------
     |
     | Bulk imports (members, users, teams, organizations) and exports (members,
-    | users, organizations), run as Impex flows. Requires the optional package refactor-circus/impex with
-    | its migrations published, a queue worker and the scheduler.
+    | users, organizations), run as Impex flows. refactor-circus/impex is
+    | required and installed with Roster: publish and run its migrations
+    | (`php artisan vendor:publish --tag=impex-migrations`, then
+    | `php artisan migrate`), and run a queue worker and the scheduler.
     |
+    | enabled:              On by default (ROSTER_TRANSFERS_ENABLED). Set to
+    |                       false to switch CSV import and export off: Roster's
+    |                       flows are not registered with Impex, and starting
+    |                       an import or export, confirming an import or
+    |                       cancelling a transfer throws
+    |                       TransfersUnavailableException. Earlier transfers
+    |                       can still be listed, shown and downloaded.
     | disk:                 Where uploads and exports are kept. SECURITY: use
     |                       a private disk; files hold personal data and are
     |                       only ever served through Roster's authorized route.
@@ -187,6 +196,7 @@ return [
     */
 
     'transfers' => [
+        'enabled' => filter_var(env('ROSTER_TRANSFERS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'disk' => 'local',
         'max_bytes' => 5242880,
         'max_rows' => 10000,

@@ -1,5 +1,5 @@
 ---
-description: "Roster's pinned Testbench environment: FK constraints on, provider order (MCP, Impex, Keen, Roster), Keen booted everywhere with roster.audit.enabled off, migration paths, API mounted, mode TestCases per tests/ folder, KeenTestCase turns auditing on, per-test config"
+description: "Roster's pinned Testbench environment: FK constraints on, provider order (MCP, Impex, Keen, Roster), Keen booted everywhere with roster.audit.enabled off, migration paths, API mounted, mode TestCases per tests/ folder, KeenTestCase turns auditing on, no Impex-less mode (roster.transfers.enabled per test), per-test config"
 tags: [roster, testing, testbench, pest]
 kind: convention
 ---
@@ -19,7 +19,8 @@ Complements [[test-layers]] with what Roster's `tests/TestCase.php` pins. Don't 
 
 ## Modes
 
-- Each mode is a `TestCase` subclass bound to its own folder in `tests/Pest.php` (`uses(KeenTestCase::class)->in('Modes/Keen')`): `Authorization`, `Cortex`, `Defaults`, `Modes/Keen`, `Modes/Owned`, `Modes/RenamedTables`, `Modes/Traitless`, `Modes/TransfersUnavailable` and `Modes/Ulid`.
+- Each mode is a `TestCase` subclass bound to its own folder in `tests/Pest.php` (`uses(KeenTestCase::class)->in('Modes/Keen')`): `Authorization`, `Cortex`, `Defaults`, `Modes/Keen`, `Modes/Owned`, `Modes/RenamedTables`, `Modes/Traitless` and `Modes/Ulid`.
+- There is no mode without Impex: Roster requires it, so CSV transfers switched off is `roster.transfers.enabled` false, covered per test in `tests/Feature/Transfers/TransfersSwitchTest.php`. A test that needs the switch off at boot (flows and the failed-run listener unregistered) boots the application again with `withEnvironmentVariable('ROSTER_TRANSFERS_ENABLED', 'false', ...)` from `tests/Pest.php`.
 - `KeenTestCase` (`tests/Modes/Keen`) turns `roster.audit.enabled` back on, so Roster's audit hooks are registered at boot; it covers what Roster teaches the audit log. A test elsewhere that needs Roster's history (the route or Keen's `list-roster-history-tool`) sets `roster.audit.enabled` itself.
 - There is no browser suite: what a frontend sees is the HTTP payload, covered by feature tests under `tests/Feature/Http`, and the API description by `tests/Feature/OpenApiTest.php`.
 

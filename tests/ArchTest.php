@@ -321,6 +321,49 @@ arch('nothing Roster ships names what Keystone 3 removed')
     ->expect(fn (): array => rosterFilesContaining(['src', 'config'], KEYSTONE_2_NAMES))
     ->toBeEmpty();
 
+/**
+ * A `class_exists(` call that names Impex on the same line: the guard Roster
+ * 2.x kept around its optional Impex integration (D-001 requires it now).
+ */
+const IMPEX_CLASS_EXISTS = '/class_exists\([^;]*Impex/';
+
+/**
+ * Every PHP file under src/, relative to the package root.
+ *
+ * @return array<int, string>
+ */
+function rosterSourceFiles(): array
+{
+    $files = [];
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../src', FilesystemIterator::SKIP_DOTS)) as $file) {
+        /** @var SplFileInfo $file */
+        if ($file->getExtension() === 'php') {
+            $files[] = 'src/'.substr($file->getPathname(), strlen(__DIR__.'/../src/'));
+        }
+    }
+
+    sort($files);
+
+    return $files;
+}
+
+// Roster requires Impex: CSV transfers are switched off with
+// `roster.transfers.enabled`, never by checking whether Impex is installed.
+arch('nothing in src/ guards Impex with class_exists()')
+    ->expect(fn (): array => linesMatching(rosterSourceFiles(), [IMPEX_CLASS_EXISTS]))
+    ->toBeEmpty();
+
+it('catches each class_exists() guard on Impex it looks for', function (string $line, bool $caught): void {
+    expect(preg_match(IMPEX_CLASS_EXISTS, $line) === 1)->toBe($caught);
+})->with([
+    'imported class' => ['return class_exists(Impex::class);', true],
+    'qualified class' => ['if (class_exists(\RefactorCircus\Impex\Impex::class)) {', true],
+    'string name' => ["class_exists('RefactorCircus\\\\Impex\\\\ImpexServiceProvider')", true],
+    'another package' => ['class_exists(Cortex::class)', false],
+    'the switch' => ["\$package->flag('transfers.enabled', true)", false],
+]);
+
 arch('Roster ships no redirect-domains UI')
     ->expect(fn (): array => rosterFilesContaining(['src', 'resources'], ['redirect-domains', 'RedirectDomain']))
     ->toBeEmpty();

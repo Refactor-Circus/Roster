@@ -19,10 +19,10 @@ depends on: 1
 files: src/Domains/Transfer/Services/Transfers.php, src/Domains/Transfer/TransferServiceProvider.php, src/Domains/Transfer/Exceptions/TransfersUnavailableException.php, config/roster.php, tests/Feature/Transfers/TransfersSwitchTest.php, tests/Defaults/DefaultsTest.php, tests/Modes/TransfersUnavailable/TransfersUnavailableTest.php, tests/TransfersUnavailableTestCase.php, tests/Pest.php, tests/ArchTest.php, docs/agent/standards/roster/testbench-environment.md
 criteria: 15, 16, 17, 14
 
-- [ ] 2.1 Write tests: `TransfersSwitchTest` (flag false, also as `"false"`: start import/export, confirm, cancel throw `TransfersUnavailableException` naming `roster.transfers.enabled`, flows absent from `FlowRegistry`, listing works; default on: flows registered); Defaults asserts `roster.transfers.enabled` true; ArchTest: no `class_exists(` naming Impex in `src/`
-- [ ] 2.2 `Transfers::available()` on `Package::flag('transfers.enabled', true)`; `TransferServiceProvider` registers flows and the `RunFailed` listener only while on; exception message names the flag; `transfers.enabled` in config with banner (Impex required, flag, default on)
-- [ ] 2.3 Delete `tests/Modes/TransfersUnavailable/`, `tests/TransfersUnavailableTestCase.php` and their `tests/Pest.php` binding; drop the mode from `roster/testbench-environment`
-- [ ] 2.4 Run vendor/bin/pest (and `composer test`); all green
+- [x] 2.1 Write tests: `TransfersSwitchTest` (flag false, also as `"false"`: start import/export, confirm, cancel throw `TransfersUnavailableException` naming `roster.transfers.enabled`, flows absent from `FlowRegistry`, listing works; default on: flows registered); Defaults asserts `roster.transfers.enabled` true; ArchTest: no `class_exists(` naming Impex in `src/`
+- [x] 2.2 `Transfers::available()` on `Package::flag('transfers.enabled', true)`; `TransferServiceProvider` registers flows and the `RunFailed` listener only while on; exception message names the flag; `transfers.enabled` in config with banner (Impex required, flag, default on)
+- [x] 2.3 Delete `tests/Modes/TransfersUnavailable/`, `tests/TransfersUnavailableTestCase.php` and their `tests/Pest.php` binding; drop the mode from `roster/testbench-environment`
+- [x] 2.4 Run vendor/bin/pest (and `composer test`); all green
 
 ## Group 3: Release docs: CHANGELOG, UPGRADE, README, Boost skill, CLAUDE.md
 depends on: 2
