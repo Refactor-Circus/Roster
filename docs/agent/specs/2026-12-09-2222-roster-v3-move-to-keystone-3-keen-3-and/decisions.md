@@ -29,3 +29,9 @@
 - Rationale: user asked for the root fix (Impex D-003): the history tool is still served, by Keen through McpHooks; only the declared list shrinks.
 - Date: 2026-12-09
 - Raised by: build (Impex, applied suite-wide)
+
+## D-006: The regenerated openapi.json lost every list endpoint's item type; how to fix it?
+- Choice: Fix the environment, not the code: the job worktree installs the v3 siblings as copies (`symlink: false` path repositories), as CI installs them from vendor/, and the document is regenerated from that. No workbench change.
+- Rationale: user chose the root fix: Scramble reads only /vendor/ paths by reflection; symlinked sibling checkouts made it AST-analyse Keystone's JsonResource::collection().
+- Date: 2026-12-09
+- Raised by: build (group 1)
