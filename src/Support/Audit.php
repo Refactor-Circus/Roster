@@ -6,7 +6,7 @@ namespace RefactorCircus\Roster\Support;
 
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Roster\Domains\Impersonation\Models\ImpersonationModel;
 use RefactorCircus\Roster\Domains\Impersonation\Services\ImpersonationContext;
@@ -19,11 +19,11 @@ use RefactorCircus\Roster\Domains\User\Models\ProfileModel;
 use RefactorCircus\Roster\Roster;
 
 /**
- * What Roster teaches the suite-wide audit log (refactor-circus/keen) about its models
- * and events, through refactor-circus/keystone's AuditHooks.
+ * What Roster teaches the suite-wide audit log (refactor-circus/keen) about
+ * its models and events, through Keen's AuditHooks.
  *
- * Registered whether or not Keen is installed; the hooks cost nothing until
- * it records. Subjects and scopes are picked for Roster's own events only;
+ * Registered while Roster audits (`roster.audit.enabled` on). Subjects and
+ * scopes are picked for Roster's own events only;
  * the impersonator and import context applies to every entry, as
  * a change made while impersonating is the impersonator's whatever package
  * made it.

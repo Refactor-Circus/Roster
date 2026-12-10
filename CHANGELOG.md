@@ -2,6 +2,22 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Roster/compare/v2.1.0...main)
 
+To be released as v3.0.0. Roster 3.0 runs on Keystone 3.0, Keen 3.0 and Cortex 3.0. Keystone 3 keeps only generic helpers: the audit seams Roster used move to Keen, Keen serves Roster's history route and MCP tool, and Cortex picks Roster up by itself. What Roster records, who may read its history and which tools agents get are unchanged. [UPGRADE.md](UPGRADE.md) has the steps.
+
+### Breaking
+
+- **Roster requires `refactor-circus/keystone` `^3.0` and `refactor-circus/keen` `^3.0`.** Roster now requires `refactor-circus/keen`, so Composer installs Keen with Roster; run its migrations (`php artisan migrate`). Upgrade every suite package of the application to its Keystone 3 release in the same deploy. `roster.audit.enabled` (`ROSTER_AUDIT_ENABLED`, on by default) is the switch: off, Keen records nothing of Roster's.
+- **Roster requires `refactor-circus/impex` `^3.0`.** Composer installs Impex with Roster (it was a suggestion); publish and run its migrations (`php artisan vendor:publish --tag="impex-migrations"`, `php artisan migrate`). "Leave Impex out" is now the new `roster.transfers.enabled` flag (`ROSTER_TRANSFERS_ENABLED`, on by default): off, Roster's flows are not registered with Impex, and starting an import or export, confirming an import or cancelling a transfer throws `TransfersUnavailableException`, whose message names the flag instead of a package to install. Earlier transfers can still be listed, shown and downloaded.
+- **`RefactorCircus\Roster\Mcp\Tools\ListRosterHistoryTool` is removed**, and `RosterServer::TOOLS` no longer lists it. Keen adds its own `list-roster-history-tool` (same name, same answers) to Roster's MCP server while Roster audits.
+- **Roster's history is served by Keen.** `GET {prefix}/history` (`roster.history.index`) keeps its name, URL, middleware and answers, but Keen registers it, and it answers 404 while `roster.audit.enabled` is off, with Keen's message ("No audit log is available."). Roster registers its rule with `Keen::authorizeHistory('roster', ...)`, so holders of the global `roster.audit.view` still read it, with no `keen.entries.view`. `viewAuditLog` is still defined as global `roster.audit.view` unless the app defines it. `openapi.json` and the client document the new 404 message.
+- **The audit imports moved to Keen.** Code that adds audit context to Roster's entries imports `RefactorCircus\Keen\Audit\AuditHooks` (was `RefactorCircus\Keystone\Audit\AuditHooks`). Roster's `ImportRowApplyingActionEvent` and `ImportRowAppliedActionEvent` implement `RefactorCircus\Keen\Contracts\UnauditedActionEvent` (was `RefactorCircus\Keystone\Contracts\UnauditedActionEvent`). `Roster::auditing()` keeps its signature and now answers `Keen::audits('roster')`.
+
+### Changed
+
+- **Cortex pulls Roster.** Roster no longer registers itself with Cortex; Cortex 3 finds Roster's server (`roster`) and tools in Keystone's package registry, with Keen's `list-roster-history-tool` while Roster audits. `roster.cortex.enabled`, `roster.cortex.tools` and `roster.cortex.server` are read by Cortex as before. `refactor-circus/cortex` stays a suggestion, now `^3.0`.
+- `extra.branch-alias.dev-main` is `3.0.x-dev`.
+- The test suite boots Keen in every test, with `roster.audit.enabled` off outside the audit tests, and the `TransfersUnavailable` test mode is replaced by per-test `roster.transfers.enabled` checks.
+
 ## [v2.1.0](https://github.com/Refactor-Circus/Roster/compare/v2.0.0...v2.1.0) - 2026-12-09
 
 Roster 2.1 follows [Atrium 2.1](https://github.com/Refactor-Circus/Atrium), which rebuilds its front end on Nuxt 4 and signs its API in through Laravel Passport. Roster's Atrium module is rebuilt against the 2.1 SDK, and Roster's own JSON API and MCP endpoint now sign callers in with Passport's `auth:api` by default, so Atrium 2.1's page reaches them with the same Passport cookie it uses for its own API.

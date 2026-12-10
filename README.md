@@ -18,8 +18,9 @@ Headless, Action-first user management for Laravel. Every operation is a single 
 - An active / suspended / deactivated lifecycle with a `roster.active` middleware
 - Organizations with teams, members, email invitations, optional domain auto-join, and a per-user current organization/team
 - Access checked through Keystone's authorization contract and Laravel's Gate (`$user->can()`, `@can`): your Gate abilities and policies decide, or a role store such as [`refactor-circus/guardian`](https://github.com/Refactor-Circus/Guardian) adds roles at global, organization and team scope
-- Every change recorded in the suite-wide audit log of [`refactor-circus/keen`](https://github.com/Refactor-Circus/Keen), when installed
-- Impersonation through one-time links, with time limits, a banner, blocked abilities and a full audit trail (with refactor-circus/keen)
+- Every change recorded in the suite-wide audit log of [`refactor-circus/keen`](https://github.com/Refactor-Circus/Keen), installed with Roster (`roster.audit.enabled` switches it off)
+- Impersonation through one-time links, with time limits, a banner, blocked abilities and a full audit trail
+- CSV import and export of members, users, teams and organizations, run as [`refactor-circus/impex`](https://github.com/Refactor-Circus/Impex) flows (`roster.transfers.enabled` switches them off)
 - A JSON API (on by default, behind Passport's `auth:api`) with an [OpenAPI 3.1 document](#openapi-document-and-typescript-client), a typed TypeScript client, and an MCP server whose tools answer with the same payloads
 - Extension seams for other packages: single sign-on and SCIM provisioning per organization come from [`refactor-circus/guardian`](https://github.com/Refactor-Circus/Guardian) (see [SSO and SCIM](#sso-and-scim-refactor-circusguardian))
 
@@ -29,13 +30,16 @@ Headless, Action-first user management for Laravel. Every operation is a single 
 composer require refactor-circus/roster
 ```
 
-Publish the config and migrations, then migrate:
+Composer installs Roster's suite dependencies with it: [`refactor-circus/keystone`](https://github.com/Refactor-Circus/Keystone), [`refactor-circus/keen`](https://github.com/Refactor-Circus/Keen) (the audit log) and [`refactor-circus/impex`](https://github.com/Refactor-Circus/Impex) (CSV import and export), all `^3.0`. Publish the config and migrations (Roster's and Impex's; Keen's load on their own), then migrate:
 
 ```bash
 php artisan vendor:publish --tag="roster-config"
 php artisan vendor:publish --tag="roster-migrations"
+php artisan vendor:publish --tag="impex-migrations"
 php artisan migrate
 ```
+
+Upgrading from 2.x? See [UPGRADE.md](UPGRADE.md).
 
 Set `roster.users.key_type` (`int`, `ulid` or `uuid`) to match your user model's primary key **before** migrating, because it decides the type of the `roster_profiles.user_id` column.
 
@@ -288,16 +292,11 @@ The bundled policies answer through the bound `Permissions`, so nothing changes 
 
 ## Auditing
 
-Roster keeps no audit log of its own and records nothing itself. Install [`refactor-circus/keen`](https://github.com/Refactor-Circus/Keen), the audit log of the Refactor Circus suite, and Keen records every change Roster makes: users, profiles and status, organizations, members, teams, invitations, impersonations and transfers. Reads are not recorded. A role store records its own roles and assignments. Without Keen there is no audit history anywhere in Roster.
+Roster keeps no audit log of its own and records nothing itself. [`refactor-circus/keen`](https://github.com/Refactor-Circus/Keen), the audit log of the Refactor Circus suite, is installed with Roster, and Keen records every change Roster makes: users, profiles and status, organizations, members, teams, invitations, impersonations and transfers. Reads are not recorded. A role store records its own roles and assignments. Keen's migrations run with `php artisan migrate`.
 
-```bash
-composer require refactor-circus/keen
-php artisan migrate
-```
+`roster.audit.enabled` (`ROSTER_AUDIT_ENABLED`, on by default) is the switch. Set it to `false` to keep Roster out of the audit log: Keen records nothing of Roster's, and Roster's history is not served. `Roster::auditing()` says whether Roster audits right now (it asks `Keen::audits('roster')`).
 
-To keep Roster out of the audit log while Keen is installed, set `roster.audit.enabled` (`ROSTER_AUDIT_ENABLED`) to `false`: Keen records nothing of Roster's, and Roster offers no history. `Roster::auditing()` says whether Roster audits right now.
-
-While it does, Roster teaches Keen about its records through refactor-circus/keystone's `AuditHooks`:
+While it does, Roster teaches Keen about its records through Keen's `AuditHooks`:
 
 - **Labels:** users by name or email, organizations and teams by name, invitations by email, transfers by type.
 - **Field changes** include profile fields (`profile.status`) and an organization's domains.
@@ -309,12 +308,13 @@ While it does, Roster teaches Keen about its records through refactor-circus/key
 
 ### Reading it
 
-While Roster audits:
+Keen serves every suite package's history, Roster's included. While Roster audits:
 
-- `GET /roster/history` and `list-roster-history-tool` serve Roster's history, to holders of the global `roster.audit.view`. Roster renders no history itself; a UI reads it from there or from Keen.
+- `GET /roster/history` (`roster.history.index`, in Roster's API group behind `roster.routes.middleware`) and `list-roster-history-tool` on Roster's MCP server serve Roster's history. Keen registers both; Roster declares neither. Roster renders no history itself; a UI reads it from there or from Keen.
+- Roster tells Keen who may read it (`Keen::authorizeHistory('roster', ...)`): holders of the global `roster.audit.view`. They need nothing of Keen's own, such as `keen.entries.view`.
 - If your app hasn't defined the `viewAuditLog` Gate ability that Keen and every package's history ask, Roster defines it as the global `roster.audit.view` ability. Define your own to take over.
 
-Otherwise the route answers 404, and the tool is not offered (to MCP clients or to Cortex).
+Otherwise the route answers 404, and the tool is not offered (to MCP clients or to Cortex). Keen's `keen.history` config can also stop it serving them.
 
 Record your app's own events with Keen directly: `Keen::record('invoice.paid')->on($invoice)->in($organization)->save();`.
 
@@ -365,7 +365,7 @@ $result->organization->links;       // [OrganizationLink{source: erp, external_i
 - **Exporting:** the `export_organizations` CSV uses the same columns as the import, so you can export, edit and re-import.
 - **In bulk:** `SyncOrganizationsAction` (`POST /roster/organizations/sync`) takes up to `roster.organizations.sync_batch` (500) records. Each record succeeds or fails on its own, and the response lists `created` / `updated` / `unchanged` / `error` (with messages) per record, in order. For files, use the `import_organizations` CSV import.
 - **Permission:** the sync Actions and the CSV import need the global `roster.organizations.sync` permission. Give an integration user just that, plus `roster.organizations.view` if it needs to look organizations up. Linking and unlinking by hand need `roster.organizations.update` in the organization.
-- **Audit:** with Keen installed, each sync records `organization.synced` with the source, id and outcome, next to the usual `organization.created` / `organization.updated` entries. A batch also records `organizations.synced` with its counts.
+- **Audit:** while Roster audits, each sync records `organization.synced` with the source, id and outcome, next to the usual `organization.created` / `organization.updated` entries. A batch also records `organizations.synced` with its counts.
 
 ## Impersonation
 
@@ -398,21 +398,22 @@ Over the API (`POST /roster/users/{user}/impersonate`) and MCP (`start-impersona
 
 It names who you're acting as and who you really are, shows the time left, and has a "Return to my account" button, which lands on `roster.impersonation.return_to` (`/` when unset). It is plain HTML styled inline, so it needs no stylesheet on your own pages. Pass `['bannerClass' => '...']` to add classes.
 
-**Audit.** With Keen installed, everything done while impersonating is recorded as the impersonated user, with `context.impersonator` naming the real person. Starting, entering and ending each get their own entry.
+**Audit.** While Roster audits, everything done while impersonating is recorded as the impersonated user, with `context.impersonator` naming the real person. Starting, entering and ending each get their own entry.
 
 The `roster.impersonation` middleware, which ends expired or revoked sessions, is added to the `web` group automatically. Set `roster.impersonation.middleware_group` to null to add it yourself.
 
 ## CSV import and export
 
-Bulk-add members, users and teams from a CSV, and export members, users or organizations. Imports and exports run in the background as [`refactor-circus/impex`](https://github.com/Refactor-Circus/Impex) flows, so Impex is needed for this feature:
+Bulk-add members, users and teams from a CSV, and export members, users or organizations. Imports and exports run in the background as [`refactor-circus/impex`](https://github.com/Refactor-Circus/Impex) flows. Impex is installed with Roster; publish and run its migrations (part of [Installation](#installation)):
 
 ```bash
-composer require refactor-circus/impex
 php artisan vendor:publish --tag="impex-migrations"
 php artisan migrate
 ```
 
-Run a queue worker, and schedule Laravel's scheduler (Impex's `impex:tick` expires unconfirmed imports) and `roster:prune-transfers`. Without Impex, the transfer Actions throw a `TransfersUnavailableException` that names the missing package.
+Run a queue worker, and schedule Laravel's scheduler (Impex's `impex:tick` expires unconfirmed imports) and `roster:prune-transfers`.
+
+CSV import and export are on by default. To switch them off, set `roster.transfers.enabled` (`ROSTER_TRANSFERS_ENABLED`) to `false`: Roster's flows are not registered with Impex, and starting an import or export, confirming an import or cancelling a transfer throws a `TransfersUnavailableException` that names the flag. Earlier transfers can still be listed, shown and downloaded.
 
 **Imports are previewed, then confirmed.** Uploading checks every row against the current data and stores a preview. Nothing changes until someone confirms it:
 
@@ -475,7 +476,7 @@ $export = app(StartExportAction::class)->execute(new StartExportData(type: Trans
 - **Formula injection:** exported cells starting with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading `'`, so spreadsheets show them as text.
 - **Files** live on `roster.transfers.disk` (keep it private) under `roster/transfers/{id}`. They are only served through Roster's authorized download route, to whoever started the transfer or holds its permission in scope. MCP gets a signed link valid for 15 minutes. `roster:prune-transfers` deletes files older than `retention_days` (7).
 
-**Audit.** Every row is applied as the person who confirmed, so with Keen installed it is recorded as theirs, with surface `import` and `context.transfer` naming the import. Starting, confirming, cancelling and finishing each have their own entry.
+**Audit.** Every row is applied as the person who confirmed, so while Roster audits it is recorded as theirs, with surface `import` and `context.transfer` naming the import. Starting, confirming, cancelling and finishing each have their own entry.
 
 ## Deleting and restoring
 
@@ -642,7 +643,7 @@ The API is what a UI builds on, Atrium v2 included: besides one route per Action
 | POST | `/roster/users/{user}/impersonate` | `roster.users.impersonate` |
 | GET | `/roster/impersonations` | `roster.impersonations.index` |
 | DELETE | `/roster/impersonations/{impersonation}` | `roster.impersonations.destroy` |
-| GET | `/roster/history` | `roster.history.index` (the shared refactor-circus/keen history; 404 until it is installed) |
+| GET | `/roster/history` | `roster.history.index` (Roster's history, served by Keen; global `roster.audit.view`; 404 while `roster.audit.enabled` is off) |
 | POST | `/roster/imports` | `roster.imports.store` (multipart `file`, or `content`) |
 | GET | `/roster/imports/templates/{type}` | `roster.imports.templates.show` (CSV template; any signed-in user) |
 | POST | `/roster/imports/{transfer}/confirm` | `roster.imports.confirm` |
@@ -665,7 +666,7 @@ MCP tools (all behind Laravel MCP's tool search):
 | Teams | `list-teams-tool`, `show-team-tool`, `create-team-tool`, `update-team-tool`, `delete-team-tool`, `add-team-member-tool`, `remove-team-member-tool` |
 | Invitations | `list-invitations-tool`, `create-invitation-tool`, `revoke-invitation-tool`, `accept-invitation-tool`, `decline-invitation-tool` |
 | Impersonation | `start-impersonation-tool`, `list-impersonations-tool`, `stop-impersonation-tool` |
-| History | `list-roster-history-tool` (reads refactor-circus/keen) |
+| History | `list-roster-history-tool` (added by Keen while Roster audits) |
 | CSV import and export | `show-import-template-tool`, `start-import-tool`, `confirm-import-tool`, `start-export-tool`, `list-transfers-tool`, `show-transfer-tool`, `cancel-transfer-tool` |
 
 ### Changing a user's status
@@ -757,10 +758,10 @@ and commit `dist/atrium/` (with `integration.json`) with the sources. The module
 
 ## Cortex
 
-When [`refactor-circus/cortex`](https://github.com/Refactor-Circus/cortex) is installed, Roster registers its MCP server and every tool with Cortex. Nothing needs registering in your app. Cortex agents can then manage users, organizations and teams, and you can publish new versions of the server instructions and tool descriptions in Cortex.
+Install [`refactor-circus/cortex`](https://github.com/Refactor-Circus/cortex) `^3.0` and Cortex picks Roster up by itself: it registers Roster's MCP server (as `roster`, from `roster.cortex.server`) and every tool in `RosterServer::TOOLS`, tagged `roster`, plus Keen's `list-roster-history-tool` while Roster audits. Agents see each tool as `roster__{tool}` (`roster__list-users-tool`), so it never collides with another package's tool of the same name; Roster's own MCP server, `roster.cortex.tools` and published tool descriptions keep the bare names. Nothing needs registering in your app, and Roster names no Cortex class. Cortex agents can then manage users, organizations and teams, and you can publish new versions of the server instructions and tool descriptions in Cortex.
 
 - Agents act as the **signed-in user**, so Roster's authorization checks apply. A run with no signed-in user is refused.
-- Limit what agents see with `roster.cortex.tools` (a list of tool names), or turn the integration off with `roster.cortex.enabled` (`ROSTER_CORTEX_ENABLED`, on by default).
+- Limit what agents see with `roster.cortex.tools` (a list of tool names), or keep Roster out of Cortex with `roster.cortex.enabled` (`ROSTER_CORTEX_ENABLED`, on by default).
 
 Roster renders no UI for Cortex: Cortex's own screens are Cortex's.
 
@@ -903,10 +904,10 @@ It is the organization's `provisioned_status`, resolved through the user statuse
 
 ### Audit context
 
-Roster has no audit API. To add context to the audit entries of Roster's changes, register a closure on refactor-circus/keystone's `AuditHooks`. `AuditHooks` runs every context closure for every package's events and catches nothing, so the closure keeps to Roster's entries itself and never lets an exception out:
+Roster has no audit API. To add context to the audit entries of Roster's changes, register a closure on refactor-circus/keen's `AuditHooks` (your package then requires `refactor-circus/keen` itself). `AuditHooks` runs every context closure for every package's events and catches nothing, so the closure keeps to Roster's entries itself and never lets an exception out:
 
 ```php
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Roster\Facades\Roster;
 
