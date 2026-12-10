@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Laravel\Mcp\Server\Attributes\Instructions;
 use RefactorCircus\Roster\Mcp\RosterServer;
 
 const BOOST_SKILL = 'resources/boost/skills/roster-development/SKILL.md';
@@ -347,7 +348,7 @@ it('updates the local standards for a package without a UI', function (): void {
     expect((string) file_get_contents($root.'/roster/action-surfaces.md'))->toContain('HTTP API')->toContain('MCP')
         ->and((string) file_get_contents($root.'/roster/optional-surfaces.md'))->toContain('roster.routes.enabled')
         ->toContain('roster.invitations.lookup_middleware')
-        ->and((string) file_get_contents($root.'/roster/testbench-environment.md'))->toContain('McpServiceProvider`, `ImpexServiceProvider`, then `RosterServiceProvider`');
+        ->and((string) file_get_contents($root.'/roster/testbench-environment.md'))->toContain('McpServiceProvider`, `ImpexServiceProvider`, `KeenServiceProvider`, then `RosterServiceProvider`');
 });
 
 it('logs the v2 deviations and resolves the plain-views row in the standards feedback', function (): void {
@@ -570,8 +571,8 @@ function codeBlocks(string $markdown): array
 }
 
 /**
- * Every `RefactorCircus\Roster\...` (or Keystone) class name in some code,
- * group imports (`use A\{B, C};`) expanded.
+ * Every `RefactorCircus\Roster\...` (or Keystone, or Keen) class name in some
+ * code, group imports (`use A\{B, C};`) expanded.
  *
  * @return array<int, string>
  */
@@ -586,7 +587,7 @@ function refactorCircusNames(string $code): array
         $code,
     );
 
-    preg_match_all('/\\\\?(RefactorCircus\\\\(?:Roster|Keystone)\\\\[A-Za-z0-9_\\\\]*[A-Za-z0-9_])/', $code, $matches);
+    preg_match_all('/\\\\?(RefactorCircus\\\\(?:Roster|Keystone|Keen)\\\\[A-Za-z0-9_\\\\]*[A-Za-z0-9_])/', $code, $matches);
 
     return array_values(array_unique($matches[1]));
 }
@@ -596,6 +597,7 @@ it('finds the code blocks and the class names in them', function (): void {
         Outside `RefactorCircus\Roster\Outside`.
         ```php
         use RefactorCircus\Roster\Support\{Users, Slugs as RosterSlugs};
+        use RefactorCircus\Keen\Audit\AuditHooks;
         app(\RefactorCircus\Roster\Support\Authorization\Resources::class);
         ```
         MD;
@@ -606,6 +608,7 @@ it('finds the code blocks and the class names in them', function (): void {
         ->and(refactorCircusNames($blocks[0]))->toBe([
             'RefactorCircus\Roster\Support\Users',
             'RefactorCircus\Roster\Support\Slugs',
+            'RefactorCircus\Keen\Audit\AuditHooks',
             'RefactorCircus\Roster\Support\Authorization\Resources',
         ]);
 });
@@ -622,7 +625,7 @@ it('documents every extension seam in the README and the Boost skill', function 
         ->toContain('externalSignInFor(')
         ->toContain('provisionedStatus(')
         ->toContain('AuditHooks')
-        // Audit context is Keystone's, filtered to Roster's entries and never
+        // Audit context is Keen's, filtered to Roster's entries and never
         // breaking them.
         ->toContain("?->key !== 'roster'")
         ->toContain('catch (Throwable $e)')
@@ -649,8 +652,9 @@ it('names only classes that exist in the Extending Roster examples', function (s
         'RefactorCircus\Roster\Domains\Organization\Services\MembershipSources',
         'RefactorCircus\Roster\Contracts\SignInRequirement',
         'RefactorCircus\Roster\Data\ExternalSignIn',
-        'RefactorCircus\Keystone\Audit\AuditHooks',
-    )->and($missing)->toBe([]);
+        'RefactorCircus\Keen\Audit\AuditHooks',
+    )->not->toContain('RefactorCircus\Keystone\Audit\AuditHooks')
+        ->and($missing)->toBe([]);
 })->with([
     'README' => 'README.md',
     'Boost skill' => 'resources/boost/skills/roster-development/SKILL.md',
@@ -764,4 +768,173 @@ it('names what v2.0.0 removed with the Role and Permission domains in the CHANGE
     ] as $needle) {
         expect($breaking)->toContain($needle);
     }
+});
+
+/**
+ * What Roster v3 no longer says (criteria 13 and 18): Keen and Impex are
+ * installed with Roster, the audit seams are Keen's, Keen serves the history
+ * route and tool, and Cortex pulls Roster itself. Matched case-insensitively.
+ */
+const PRE_V3_TERMS = [
+    // Keen was optional.
+    'keen is installed', 'keen installed', 'keen audit log is installed', 'without keen', ', when installed',
+    'composer require refactor-circus/keen', 'until it is installed',
+    // The audit seams were Keystone's.
+    'RefactorCircus\Keystone\Audit\\', "Keystone's `AuditHooks`", "refactor-circus/keystone's `AuditHooks`", 'Package::audits()',
+    // Roster declared its history and its Cortex registration.
+    'ListRosterHistoryTool', 'withoutHistory', 'loadHistoryRoutes', 'registerCortex', 'history guarded by',
+    // Impex was optional.
+    'composer require refactor-circus/impex', 'without impex', 'impex is needed', 'names the missing package',
+];
+
+/**
+ * The text of RosterServer's #[Instructions] attribute.
+ */
+function rosterInstructions(): string
+{
+    $attribute = (new ReflectionClass(RosterServer::class))->getAttributes(Instructions::class)[0] ?? null;
+
+    return (string) ($attribute?->getArguments()[0] ?? '');
+}
+
+it('describes the v3 wiring with no pre-v3 audit, Cortex or Impex wording', function (string $file): void {
+    $markdown = packageFile($file);
+
+    foreach (PRE_V3_TERMS as $term) {
+        expect(stripos($markdown, $term))->toBeFalse("{$file} still says \"{$term}\"");
+    }
+})->with([
+    'README' => 'README.md',
+    'Boost skill' => BOOST_SKILL,
+    'CLAUDE.md' => 'CLAUDE.md',
+]);
+
+it('names Keen\'s AuditHooks for audit context in the README and the Boost skill', function (): void {
+    $import = 'use RefactorCircus\Keen\Audit\AuditHooks;';
+
+    expect(markdownSection(readme(), 'Audit context'))->toContain($import)
+        ->toContain('refactor-circus/keen')
+        ->and(markdownSection(readme(), 'Auditing'))->toContain("Keen's `AuditHooks`")
+        ->and(markdownSection(packageFile(BOOST_SKILL), 'Extending Roster'))->toContain($import)
+        ->and(markdownSection(packageFile(BOOST_SKILL), 'Auditing'))->toContain("Keen's `AuditHooks`");
+});
+
+it('says in the README that Keen is installed with Roster and serves Roster\'s history', function (): void {
+    $auditing = (string) markdownSection(readme(), 'Auditing');
+
+    foreach ([
+        'installed with Roster', '`roster.audit.enabled`', '`ROSTER_AUDIT_ENABLED`', '`Roster::auditing()`',
+        'Keen serves', '`GET /roster/history`', '`roster.history.index`', '`list-roster-history-tool`',
+        '`roster.audit.view`', '`keen.entries.view`', '`viewAuditLog`', '404',
+    ] as $needle) {
+        expect($auditing)->toContain($needle);
+    }
+
+    $api = (string) markdownSection(readme(), 'HTTP API and MCP');
+    $route = linesWith($api, ['`/roster/history`', '`roster.history.index`']);
+    $tool = linesWith($api, ['| History |', '`list-roster-history-tool`']);
+
+    expect($route)->toHaveCount(1)
+        ->and($route[0])->toContain('Keen')->toContain('`roster.audit.enabled`')
+        ->and($tool)->toHaveCount(1)
+        ->and($tool[0])->toContain('Keen')
+        ->and(readmeIntro())->toContain('refactor-circus/keen')->toContain('installed with Roster');
+});
+
+it('says in the README that Impex is installed with Roster and roster.transfers.enabled switches CSV off', function (): void {
+    $section = (string) markdownSection(readme(), 'CSV import and export');
+
+    foreach ([
+        'refactor-circus/impex', 'installed with Roster', 'impex-migrations', '`roster.transfers.enabled`',
+        '`ROSTER_TRANSFERS_ENABLED`', 'TransfersUnavailableException', 'on by default',
+    ] as $needle) {
+        expect($section)->toContain($needle);
+    }
+});
+
+it('says in the README that Cortex picks Roster up by itself', function (): void {
+    $section = (string) markdownSection(readme(), 'Cortex');
+
+    expect($section)->toContain('`roster.cortex.enabled`')
+        ->toContain('`roster.cortex.tools`')
+        ->toContain('`list-roster-history-tool`')
+        ->toContain('Nothing needs registering')
+        ->not->toContain('Roster registers its MCP server');
+});
+
+it('describes the v3 wiring in the Boost skill and CLAUDE.md', function (string $file, array $needles): void {
+    $guide = packageFile($file);
+
+    foreach ($needles as $needle) {
+        expect($guide)->toContain($needle);
+    }
+})->with([
+    'Boost skill' => [BOOST_SKILL, [
+        'RefactorCircus\Keen\Audit\AuditHooks', 'installed with Roster', '`keen.entries.view`', '`roster.audit.enabled`',
+        '`roster.transfers.enabled`', '`roster.cortex.enabled`', 'TransfersUnavailableException',
+    ]],
+    'CLAUDE.md' => [
+        'CLAUDE.md', [
+            "Keen::authorizeHistory('roster'", 'Keen::audits(', "Keen's `AuditHooks`", 'RefactorCircus\Keen\Contracts\UnauditedActionEvent',
+            'KeenServiceProvider', 'Cortex 3', '`roster.transfers.enabled`', '`roster.cortex.enabled`',
+        ],
+    ],
+]);
+
+it('tells agents in the server instructions that Keen serves the history tool while Roster audits', function (): void {
+    expect(rosterInstructions())->toContain('list-roster-history-tool')
+        ->toContain('refactor-circus/keen')
+        ->toContain('roster.audit.view')
+        ->not->toContain('installed');
+});
+
+it('writes the 3.0 upgrade guide in UPGRADE.md', function (): void {
+    $upgrade = packageFile('UPGRADE.md');
+    $section = markdownSection($upgrade, 'Upgrading to 3.0 from 2.x');
+
+    expect($section)->not->toBeNull('UPGRADE.md has no "Upgrading to 3.0 from 2.x" heading')
+        ->and(markdownSection($upgrade, 'Steps for applications'))->not->toBeNull('UPGRADE.md has no steps for applications')
+        ->and(markdownSection($upgrade, 'Steps for packages'))->not->toBeNull('UPGRADE.md has no steps for packages');
+
+    foreach ([
+        // Dependencies and migrations.
+        '`refactor-circus/keystone`', '`refactor-circus/keen`', '`refactor-circus/impex`', '`^3.0`', 'php artisan migrate',
+        'impex-migrations',
+        // The moved audit seams.
+        'RefactorCircus\Keystone\Audit\AuditHooks', 'RefactorCircus\Keen\Audit\AuditHooks',
+        'RefactorCircus\Keystone\Contracts\UnauditedActionEvent', 'RefactorCircus\Keen\Contracts\UnauditedActionEvent',
+        // History and its tool are Keen's.
+        'ListRosterHistoryTool', 'RosterServer::TOOLS', '`list-roster-history-tool`', '`roster.history.index`',
+        '`roster.audit.view`', '`keen.entries.view`', '`viewAuditLog`', 'keen:import-roster',
+        // Cortex.
+        'Cortex', '`roster.cortex.enabled`', '`roster.cortex.tools`',
+        // The switches.
+        '`roster.audit.enabled`', '`ROSTER_AUDIT_ENABLED`', '`roster.transfers.enabled`', '`ROSTER_TRANSFERS_ENABLED`',
+        'TransfersUnavailableException',
+    ] as $needle) {
+        expect($section)->toContain($needle);
+    }
+});
+
+it('writes the unreleased v3.0.0 notes in the CHANGELOG', function (): void {
+    $unreleased = changelogVersion('Unreleased');
+    $breaking = (string) markdownSection($unreleased, 'Breaking');
+    $changed = (string) markdownSection($unreleased, 'Changed');
+
+    expect($unreleased)->toContain('To be released as v3.0.0')
+        ->toContain('UPGRADE.md')
+        ->and($breaking)->not->toBe('');
+
+    foreach ([
+        '`refactor-circus/keystone`', '`refactor-circus/keen`', '`^3.0`', 'requires `refactor-circus/keen`',
+        'ListRosterHistoryTool', '`list-roster-history-tool`', '`roster.history.index`', '`keen.entries.view`',
+        'RefactorCircus\Keen\Audit\AuditHooks', 'RefactorCircus\Keen\Contracts\UnauditedActionEvent',
+        'requires `refactor-circus/impex`', '`roster.transfers.enabled`', '`ROSTER_TRANSFERS_ENABLED`',
+    ] as $needle) {
+        expect($breaking)->toContain($needle);
+    }
+
+    expect($changed)->toContain('Cortex')
+        ->toContain('`roster.cortex.enabled`')
+        ->toContain('`3.0.x-dev`');
 });

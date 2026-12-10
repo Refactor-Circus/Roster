@@ -29,7 +29,7 @@ depends on: 2
 files: CHANGELOG.md, UPGRADE.md, README.md, resources/boost/skills/roster-development/SKILL.md, CLAUDE.md, src/Mcp/RosterServer.php, tests/Feature/DocsTest.php
 criteria: 13, 18, 14
 
-- [ ] 3.1 Write tests: DocsTest expects Keen-namespaced `AuditHooks` in README and the Boost skill, no "when Keen is installed"/Keystone audit wording, UPGRADE.md "Upgrading to 3.0 from 2.x" with the moved items, CHANGELOG "To be released as v3.0.0", Impex required and `roster.transfers.enabled` in UPGRADE.md/README
-- [ ] 3.2 CHANGELOG Unreleased (Breaking/Changed) and new UPGRADE.md
-- [ ] 3.3 README (features, CSV import and export, Auditing, Audit context, route and tool tables, Cortex), Boost skill, CLAUDE.md architecture bullets, `RosterServer` instructions
-- [ ] 3.4 Run vendor/bin/pest (and `composer test`); all green
+- [x] 3.1 Write tests: DocsTest expects Keen-namespaced `AuditHooks` in README and the Boost skill, no "when Keen is installed"/Keystone audit wording, UPGRADE.md "Upgrading to 3.0 from 2.x" with the moved items, CHANGELOG "To be released as v3.0.0", Impex required and `roster.transfers.enabled` in UPGRADE.md/README
+- [x] 3.2 CHANGELOG Unreleased (Breaking/Changed) and new UPGRADE.md
+- [x] 3.3 README (features, CSV import and export, Auditing, Audit context, route and tool tables, Cortex), Boost skill, CLAUDE.md architecture bullets, `RosterServer` instructions
+- [x] 3.4 Run vendor/bin/pest (and `composer test`); all green

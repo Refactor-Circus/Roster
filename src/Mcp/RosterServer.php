@@ -79,7 +79,8 @@ use RefactorCircus\Roster\Domains\User\Mcp\Tools\UpdateUserTool;
     'A user\'s current organization and team are set with switch-context-tool. '.
     'Every tool needs an ability (e.g. roster.users.update) in the organization or team it acts on, or globally; '.
     'the application decides who holds which, and an organization\'s owner holds every organization ability in it. '.
-    'When the refactor-circus/keen audit log is installed, every change is recorded there; list-roster-history-tool reads Roster\'s history. '.
+    'Every change is recorded in the refactor-circus/keen audit log while Roster audits; then list-roster-history-tool (served by Keen) '.
+    'reads Roster\'s history, for holders of the global roster.audit.view ability. '.
     'Bulk changes go through CSV (show-import-template-tool gives each import type\'s columns): start-import-tool previews every row without changing anything, and only '.
     'confirm-import-tool applies it; start-export-tool builds a CSV whose download link show-transfer-tool returns. '.
     'Organizations kept in an external system (ERP, CRM) are synced by their id there with sync-organization-tool or '.

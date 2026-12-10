@@ -34,9 +34,11 @@ Use this skill when a Laravel application manages users, profiles, account statu
 ```bash
 php artisan vendor:publish --tag="roster-config"
 php artisan vendor:publish --tag="roster-migrations"
+php artisan vendor:publish --tag="impex-migrations"
 php artisan migrate
 ```
 
+- Roster 3 requires `refactor-circus/keystone`, `refactor-circus/keen` (the audit log) and `refactor-circus/impex` (CSV import and export), all `^3.0`, installed with Roster. Keen's migrations load on their own; Impex's are published. Upgrading from 2.x: follow the package's `UPGRADE.md`.
 - Roster has no admin screens. Its optional UI is Atrium v2 (2.1 or later: Roster's module is built for its shared API `2.0`), which calls Roster's HTTP API through the committed `openapi.json` and `@refactor-circus/roster-client`; enable the API (section 11) for it, or for any frontend of the app's own.
 - Set `roster.users.key_type` (`int` | `ulid` | `uuid`) **before** migrating; it decides the type of the `roster_profiles.user_id` column.
 - If the users table uses other column names, set `roster.users.columns` (`name`, `email`, `password`; set `name` to `null` if there is none).
@@ -71,14 +73,14 @@ php artisan migrate
 - Check with Laravel's Gate: `$user->can('roster.teams.manage', $organization)`, `@can`, `Gate::allows()`, or `$user->hasRosterPermission($ability, $scope)`. Without an organization or team argument, the user's current context is used.
 - Roster's own API routes and MCP tools require the `roster.*` abilities (`roster.authorization.enabled`, on by default; off lets every signed-in caller do everything, and a pre-v2.1 plain `roster.authorization` bool is still read). Roster defines no UI gate; Atrium v2 owns its own.
 - Roster asks the bound `Permissions` on every check and calls `Permissions::forget($user)` after changing a user's memberships or ownership; the implementation decides what it remembers. Eager-load `organization` / `team` on records you check one by one with `$user->can($ability, $record)`.
-- With `refactor-circus/cortex` installed, every Roster tool is available to Cortex agents automatically. Agents act as the signed-in user; limit them with `roster.cortex.tools`.
+- With `refactor-circus/cortex` `^3.0` in the app, Cortex picks Roster's server and every tool up by itself (Keen's `list-roster-history-tool` too, while Roster audits); register nothing. Agents act as the signed-in user; limit them with `roster.cortex.tools`, or keep Roster out of Cortex by setting `roster.cortex.enabled` (`ROSTER_CORTEX_ENABLED`) to false.
 - The API and MCP are throttled by `throttle:roster` (`roster.rate_limit.per_minute`). Keep it in custom `middleware` lists.
 
 ### 6. Auditing
 
-- Roster has no audit log or audit code of its own. Install refactor-circus/keen (`composer require refactor-circus/keen`, `php artisan migrate`) and Keen records every Roster change, labelled, diffed (profile fields, organization domains), scoped to its organization, and with the impersonator or import in its context. Without Keen there is no history anywhere in Roster.
-- Turn it off with `roster.audit.enabled => false` (Keen then records nothing of Roster's). `Roster::auditing()` says whether Roster audits now.
-- While it does, read history in Keen (Roster renders none itself), or through `GET /roster/history` and `list-roster-history-tool` (global `roster.audit.view`). Roster defines the `viewAuditLog` Gate ability as global `roster.audit.view` unless the app defines it.
+- Roster has no audit log of its own. It requires refactor-circus/keen, installed with Roster (its migrations run with `php artisan migrate`), and Keen records every Roster change, labelled, diffed (profile fields, organization domains), scoped to its organization, and with the impersonator or import in its context, from what Roster registers on Keen's `AuditHooks`.
+- Turn it off with `roster.audit.enabled => false` (`ROSTER_AUDIT_ENABLED`; Keen then records nothing of Roster's and serves no Roster history). `Roster::auditing()` says whether Roster audits now (`Keen::audits('roster')`).
+- While it does, read history in Keen (Roster renders none itself), or through `GET /roster/history` (`roster.history.index`) and `list-roster-history-tool`, both served by Keen, never declared by Roster. Readers need the global `roster.audit.view` (Roster's rule, set with `Keen::authorizeHistory('roster', ...)`), not Keen's `keen.entries.view`. Roster defines the `viewAuditLog` Gate ability as global `roster.audit.view` unless the app defines it.
 - Record the app's own events with Keen: `Keen::record('invoice.paid')->on($model)->in($organization)->with([...])->save();`. Add app secrets to `keen.redact`.
 
 ### 7. Organizations from external systems
@@ -104,13 +106,13 @@ php artisan migrate
 
 ### 10. CSV import and export
 
-- Requires `refactor-circus/impex`: `composer require refactor-circus/impex`, `php artisan vendor:publish --tag="impex-migrations"`, migrate, and run a queue worker and the scheduler. Schedule `roster:prune-transfers`.
+- Runs on refactor-circus/impex, installed with Roster: `php artisan vendor:publish --tag="impex-migrations"`, migrate, and run a queue worker and the scheduler. Schedule `roster:prune-transfers`. On by default; `roster.transfers.enabled => false` (`ROSTER_TRANSFERS_ENABLED`) switches CSV import and export off.
 - Start with `StartImportAction(new StartImportData(type: TransferType::ImportMembers /* ImportUsers, ImportTeams, ImportOrganizations */, organization: slug, file: $upload /* or content: $csv */), $user)`. It only previews: read `$transfer->rows()` (`action` is create/link/invite/update/skip/error).
 - Apply with `ConfirmImportAction($transfer, $user)`. Rows run as that user, with their abilities checked again. A `role` needs a role store, and while authorization is on only a super-admin, the owner or a holder of that role may hand it out. Cancel with `CancelTransferAction`.
 - Export with `StartExportAction(new StartExportData(type: TransferType::ExportMembers /* ExportUsers, ExportOrganizations */, organization: slug, filters: new ExportFiltersData(externalSource: 'erp')), $user)`, then serve the file through `route('roster.transfers.download', $transfer->id)`.
 - Get a starting file with `ShowImportTemplateAction(TransferType::ImportMembers)` (or `GET /roster/imports/templates/{type}`); rows starting with `#` are ignored. Customize with `php artisan vendor:publish --tag="roster-import-templates"`.
 - Columns: members `email,name,display_name,teams,role`; users `email,name,display_name`; teams `name,slug,members`; organizations `source,external_id,name,account_number,slug,domains,owner`.
-- Without Impex, these Actions throw `RefactorCircus\Roster\Domains\Transfer\Exceptions\TransfersUnavailableException`.
+- While `roster.transfers.enabled` is false, starting an import or export, confirming and cancelling throw `RefactorCircus\Roster\Domains\Transfer\Exceptions\TransfersUnavailableException` (naming the flag); listing, showing and downloading earlier transfers still work.
 
 ### 11. Guard routes and surfaces
 
@@ -183,10 +185,10 @@ Roster::provisionedStatus($organization);             // the AccountStatus exter
 ```
 
 - Requirements must not overlap. A throwing requirement fails closed: the login or registration (`NoExternalSignIn`) fails and Laravel reports it. Ask whether an email must sign in elsewhere with `externalSignInFor()` (its `record` is whatever a registered sign-in requirement keeps for it). With no requirement registered, every email passes `NoExternalSignIn`.
-- Audit context is not a Roster API: register on Keystone's `AuditHooks`, filter to Roster's entries and never throw (`AuditHooks` runs every closure for every package and spreads each result, so return `[]`, never null):
+- Audit context is not a Roster API: register on Keen's `AuditHooks` (`RefactorCircus\Keen\Audit\AuditHooks`; the package requires `refactor-circus/keen`), filter to Roster's entries and never throw (`AuditHooks` runs every closure for every package and spreads each result, so return `[]`, never null):
 
 ```php
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 $this->app->booted(function (): void {
@@ -277,7 +279,8 @@ In app tests, assert with `expect($user->rosterStatus())->toBe(UserStatus::Suspe
 - Removing authentication middleware from `roster.routes.middleware` or `roster.mcp.web.middleware`; ability checks need a signed-in user.
 - Setting `roster.authorization.enabled` to false in production.
 - Running Cortex agents with no signed-in user and expecting Roster tools to work; they are refused.
-- Expecting an audit trail without refactor-circus/keen installed; Roster records nothing on its own.
+- Expecting an audit trail with `roster.audit.enabled` off; Keen then records nothing of Roster's, and Roster records nothing on its own.
+- Declaring a Roster history route or tool, or registering Roster with Cortex: Keen serves `roster.history.index` and `list-roster-history-tool`, and Cortex picks Roster up by itself.
 - Putting secrets in `Keen::record()->with()` without listing their keys in `keen.redact`.
 - Building an admin UI by querying Roster's tables or rendering Blade views in Roster; call the HTTP API through `@refactor-circus/roster-client` (as Atrium v2 does), or the Actions from PHP.
 - Editing `openapi.json` or `client/src/schema.d.ts` by hand; regenerate them with `composer client:generate`.
