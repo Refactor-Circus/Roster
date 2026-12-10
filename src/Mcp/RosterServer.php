@@ -64,7 +64,6 @@ use RefactorCircus\Roster\Domains\User\Mcp\Tools\ShowUserTool;
 use RefactorCircus\Roster\Domains\User\Mcp\Tools\SuspendUserTool;
 use RefactorCircus\Roster\Domains\User\Mcp\Tools\UpdateProfileTool;
 use RefactorCircus\Roster\Domains\User\Mcp\Tools\UpdateUserTool;
-use RefactorCircus\Roster\Mcp\Tools\ListRosterHistoryTool;
 
 #[Name('Roster')]
 #[Version('1.0.0')]
@@ -89,7 +88,8 @@ use RefactorCircus\Roster\Mcp\Tools\ListRosterHistoryTool;
 final class RosterServer extends Server
 {
     /**
-     * Every tool the server offers, behind ToolSearch.
+     * Every tool the server declares, behind ToolSearch. Keen adds
+     * `list-roster-history-tool` to the same group while Roster audits.
      *
      * @var array<int, class-string<Tool>>
      */
@@ -158,9 +158,6 @@ final class RosterServer extends Server
         StartImpersonationTool::class,
         ListImpersonationsTool::class,
         StopImpersonationTool::class,
-
-        // History, from the suite-wide audit log (refactor-circus/keen)
-        ListRosterHistoryTool::class,
 
         // CSV import and export
         ShowImportTemplateTool::class,

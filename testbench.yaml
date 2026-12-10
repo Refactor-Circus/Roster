@@ -14,8 +14,10 @@ migrations:
   - database/migrations
   # refactor-circus/cortex is a dev dependency and auto-discovered, so the demo runs with it.
   - vendor/refactor-circus/cortex/database/migrations
-  # refactor-circus/impex (dev dependency, auto-discovered) runs CSV imports and exports.
+  # refactor-circus/impex (required, auto-discovered) runs CSV imports and exports.
   - vendor/refactor-circus/impex/database/migrations
+  # refactor-circus/keen (required, auto-discovered) records Roster's changes and serves its history.
+  - vendor/refactor-circus/keen/database/migrations
 
 seeders:
   - Workbench\Database\Seeders\DatabaseSeeder

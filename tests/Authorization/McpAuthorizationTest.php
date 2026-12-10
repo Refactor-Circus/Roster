@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 require_once __DIR__.'/fixtures.php';
 
+use Illuminate\Support\Facades\Gate;
+use RefactorCircus\Keen\Audit\History;
+use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListHistoryTool;
+use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Roster\Domains\Invitation\Mcp\Tools\AcceptInvitationTool;
 use RefactorCircus\Roster\Domains\Invitation\Mcp\Tools\DeclineInvitationTool;
+use RefactorCircus\Roster\Domains\User\Actions\SuspendUserAction;
 use RefactorCircus\Roster\Mcp\RosterServer;
-use RefactorCircus\Roster\Mcp\Tools\ListRosterHistoryTool;
 
 /**
  * Arguments that name existing records for every tool.
@@ -21,9 +26,9 @@ function toolArguments(): array
     $team = fn (): array => ['organization' => 'acme', 'team' => 'ops'];
 
     return collect(RosterServer::TOOLS)
-        // Answering an invitation needs no permission; the history tool is not
-        // offered without an audit log (tests/Modes/Keen covers it).
-        ->reject(fn (string $tool): bool => in_array($tool, [AcceptInvitationTool::class, DeclineInvitationTool::class, ListRosterHistoryTool::class], true))
+        // Answering an invitation needs no permission. The history tool is
+        // Keen's, not declared here; its own tests are below.
+        ->reject(fn (string $tool): bool => in_array($tool, [AcceptInvitationTool::class, DeclineInvitationTool::class], true))
         ->mapWithKeys(fn (string $tool): array => [$tool => match (class_basename($tool)) {
             'ShowUserTool', 'UpdateUserTool', 'DeleteUserTool', 'UpdateProfileTool', 'SuspendUserTool', 'DeactivateUserTool',
             'ReactivateUserTool', 'ApproveUserTool', 'RejectUserTool', 'RestoreUserTool', 'PurgeUserTool', 'SwitchContextTool', 'JoinByDomainTool' => $user,
@@ -76,10 +81,37 @@ it('needs a signed-in invitee to answer invitations', function (): void {
     mcpTool(DeclineInvitationTool::class, ['token' => 'x'])->assertHasErrors(['Unauthorized.']);
 });
 
-it('offers no history tool without an audit log', function (): void {
+/**
+ * Keen's `list-roster-history-tool`, which Keen adds to RosterServer while
+ * Roster audits.
+ */
+function rosterHistoryTool(): ListHistoryTool
+{
+    return new ListHistoryTool(app(PackageRegistry::class)->get('roster'));
+}
+
+it('offers Keen\'s history tool to holders of global roster.audit.view alone while Roster audits', function (): void {
+    config()->set('roster.audit.enabled', true);
+    app(SuspendUserAction::class)->execute(user());
+
+    mcpTool(rosterHistoryTool())->assertHasErrors(['Unauthorized.']);
+
+    $this->actingAs($viewer = user());
+    mcpTool(rosterHistoryTool())->assertHasErrors(['Unauthorized.']);
+
+    // Nothing but roster.audit.view: no keen.entries.view, no viewAuditLog.
+    grant($viewer, roleGranting(['roster.audit.view']));
+
+    expect(Gate::has(History::ABILITY))->toBeFalse()
+        ->and(app(Permissions::class)->allows($viewer, 'keen.entries.view'))->toBeFalse();
+
+    mcpTool(rosterHistoryTool())->assertOk()->assertSee('user.suspended');
+});
+
+it('offers no history tool while Roster does not audit', function (): void {
     grant($admin = user(), 'super-admin');
     $this->actingAs($admin);
 
     // Not offered at all, so not even a super-admin reaches it.
-    mcpTool(ListRosterHistoryTool::class)->assertHasErrors();
+    mcpTool(rosterHistoryTool())->assertHasErrors(['Tool [list-roster-history-tool] was not found in the catalog.']);
 });

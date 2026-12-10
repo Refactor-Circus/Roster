@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Roster requires only Keystone of the suite: Cortex and Keen are
- * suggested.
+ * Roster requires Keystone 3, Keen 3 and Impex 3 of the suite: Keen records
+ * its changes and serves its history, and its CSV import and export run on
+ * Impex. Cortex 3 picks Roster up on its own, so it is only suggested, and a
+ * development dependency for tests/Cortex.
  *
  * @return array<string, mixed>
  */
@@ -16,12 +18,43 @@ function rosterComposer(): array
     return $composer;
 }
 
-it('requires only Keystone of the suite packages', function (): void {
-    $require = array_keys((array) rosterComposer()['require']);
+/**
+ * The suite packages of a composer.json section, with their constraints,
+ * sorted by name.
+ *
+ * @return array<string, string>
+ */
+function rosterSuitePackages(string $section): array
+{
+    /** @var array<string, string> $packages */
+    $packages = array_filter(
+        (array) (rosterComposer()[$section] ?? []),
+        fn (string $package): bool => str_starts_with($package, 'refactor-circus/'),
+        ARRAY_FILTER_USE_KEY,
+    );
 
-    expect(array_values(array_filter($require, fn (string $package): bool => str_starts_with($package, 'refactor-circus/'))))
-        ->toBe(['refactor-circus/keystone'])
-        ->and($require)->toContain('php', 'refactor-circus/keystone', 'laravel/framework', 'laravel/mcp');
+    ksort($packages);
+
+    return $packages;
+}
+
+it('requires Impex, Keen and Keystone 3 and no other suite package', function (): void {
+    expect(rosterSuitePackages('require'))->toBe([
+        'refactor-circus/impex' => '^3.0',
+        'refactor-circus/keen' => '^3.0',
+        'refactor-circus/keystone' => '^3.0',
+    ])
+        ->and(array_keys((array) rosterComposer()['require']))->toContain('php', 'laravel/framework', 'laravel/mcp');
+});
+
+it('needs Cortex 3 only to test against it, and neither Keen nor Impex as a development dependency', function (): void {
+    expect(rosterSuitePackages('require-dev'))->toHaveKey('refactor-circus/cortex', '^3.0')
+        ->not->toHaveKeys(['refactor-circus/keen', 'refactor-circus/impex'])
+        ->and(rosterSuitePackages('require'))->not->toHaveKey('refactor-circus/cortex');
+});
+
+it('aliases main as the 3.0 branch', function (): void {
+    expect(rosterComposer()['extra']['branch-alias']['dev-main'] ?? null)->toBe('3.0.x-dev');
 });
 
 it('neither requires, suggests nor conflicts with Atrium', function (): void {
@@ -38,10 +71,8 @@ it('has no Atrium VCS repository', function (): void {
     expect($urls)->not->toContain('https://github.com/Refactor-Circus/Atrium.git');
 });
 
-it('suggests Cortex and Keen', function (): void {
-    expect(rosterComposer()['suggest'])
-        ->toHaveKey('refactor-circus/cortex', 'Lets Cortex agents use the Roster tools (dev-main).')
-        ->toHaveKey('refactor-circus/keen', "Records Roster's changes in the suite-wide audit log (dev-main).");
+it('suggests only Cortex', function (): void {
+    expect(array_keys((array) rosterComposer()['suggest']))->toBe(['refactor-circus/cortex']);
 });
 
 it('suggests no SSO vendor library', function (): void {
@@ -50,11 +81,10 @@ it('suggests no SSO vendor library', function (): void {
 });
 
 it('names no Guardian package anywhere', function (): void {
-    // Roster requires only Keystone: a role store or SSO package plugs into
-    // Keystone's contracts and Roster's seams without Roster naming it.
+    // A role store or SSO package plugs into Keystone's contracts and
+    // Roster's seams without Roster naming it.
     expect((string) file_get_contents(dirname(__DIR__, 2).'/composer.json'))
-        ->not->toContain('refactor-circus/guardian')
-        ->and(array_keys((array) rosterComposer()['suggest']))->toBe(['refactor-circus/cortex', 'refactor-circus/impex', 'refactor-circus/keen']);
+        ->not->toContain('refactor-circus/guardian');
 });
 
 it('no longer needs the SSO vendor libraries for its own tests', function (): void {

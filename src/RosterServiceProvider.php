@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
-use RefactorCircus\Keystone\Audit\AuditHooks;
-use RefactorCircus\Keystone\Audit\History;
+use RefactorCircus\Keen\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\History;
+use RefactorCircus\Keen\Keen;
 use RefactorCircus\Keystone\Authorization\Abilities;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
@@ -44,12 +45,15 @@ use RefactorCircus\Roster\Support\Users;
 
 /**
  * Roster's package-wide wiring: config, policies, views, translations,
- * publish tags, the MCP server, Cortex and the rate limiter. Each domain
- * under `Domains/` registers its own bindings, routes, listeners, commands
- * and morph aliases through its provider, listed in DomainServiceProvider.
+ * publish tags, the MCP server, the audit hooks and history rule it gives
+ * refactor-circus/keen, and the rate limiter. Each domain under `Domains/`
+ * registers its own bindings, routes, listeners, commands and morph aliases
+ * through its provider, listed in DomainServiceProvider.
  *
- * Roster describes itself to refactor-circus/keystone in `definition()`, so the shared
- * base classes find its config, routes and MCP server by namespace.
+ * Roster describes itself to refactor-circus/keystone in `definition()`, so
+ * the shared base classes find its config, routes and MCP server by
+ * namespace. Keen serves its history route and tool, and Cortex offers its
+ * server and tools to agents, each on its own.
  */
 class RosterServiceProvider extends PackageServiceProvider
 {
@@ -61,17 +65,15 @@ class RosterServiceProvider extends PackageServiceProvider
 
     /**
      * Roster checks every call by default: `roster.authorization.enabled` is on
-     * unless an application turns it off. The shared history route and tool
-     * need `roster.audit.view` globally.
+     * unless an application turns it off. `boot()` tells Keen who may read
+     * Roster's history.
      */
     protected function definition(): Package
     {
         return Package::make('roster', __NAMESPACE__)
             ->label('Roster')
             ->server(RosterServer::class)
-            ->authorization()
-            ->authorizeHistory(fn (?Authenticatable $user): bool => $this->app->make(Authorizer::class)
-                ->check($user instanceof Model ? $user : null, 'roster.audit.view'));
+            ->authorization();
     }
 
     /**
@@ -101,8 +103,11 @@ class RosterServiceProvider extends PackageServiceProvider
      */
     public function boot(): void
     {
-        // Cortex is optional: agents get the Roster tools only when it is loaded.
-        $this->registerCortex();
+        // Keen serves Roster's history (`GET roster/history`,
+        // `list-roster-history-tool`) while Roster audits; reading it needs
+        // `roster.audit.view` globally.
+        $this->app->make(Keen::class)->authorizeHistory('roster', fn (?Authenticatable $user): bool => $this->app->make(Authorizer::class)
+            ->check($user instanceof Model ? $user : null, 'roster.audit.view'));
 
         // Core models' policies, from `roster.policies`: Roster's own checks ask
         // them. Package resources register their own policies.
@@ -155,7 +160,6 @@ class RosterServiceProvider extends PackageServiceProvider
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'roster');
 
         $this->registerMcpServer();
-        $this->loadHistoryRoutes();
         $this->registerAudit();
 
         if (! $this->app->runningInConsole()) {
@@ -307,17 +311,16 @@ class RosterServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * While Roster audits (refactor-circus/keen installed, `roster.audit.enabled`
-     * on), teach the audit log about Roster's models and events, and let
+     * While Roster audits (`roster.audit.enabled` on, as Keen answers it),
+     * teach Keen's audit log about Roster's models and events, and let
      * Roster's global `roster.audit.view` read the whole log unless the
      * application defines `viewAuditLog` itself. Decided once every provider
-     * has booted, so whether Keen is installed is known and an application's
-     * own definition wins.
+     * has booted, so an application's own definition wins.
      */
     private function registerAudit(): void
     {
         $this->app->booted(function (): void {
-            if (! $this->package()->audits()) {
+            if (! $this->app->make(Keen::class)->audits($this->package())) {
                 return;
             }
 

@@ -7,8 +7,8 @@ namespace RefactorCircus\Roster;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use RefactorCircus\Keen\Keen;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
-use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Roster\Contracts\AccountStatus;
 use RefactorCircus\Roster\Contracts\SignInRequirement;
 use RefactorCircus\Roster\Data\ExternalSignIn;
@@ -91,12 +91,12 @@ class Roster
     }
 
     /**
-     * Whether Roster records to the suite's audit log: while refactor-circus/keen
-     * is installed, unless `roster.audit.enabled` is false.
+     * Whether Roster records to refactor-circus/keen's suite-wide audit log,
+     * as Keen answers it: unless `roster.audit.enabled` is false.
      */
     public function auditing(): bool
     {
-        return app(PackageRegistry::class)->get('roster')->audits();
+        return app(Keen::class)->audits('roster');
     }
 
     /**

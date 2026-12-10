@@ -455,14 +455,19 @@ return [
     | Auditing
     |--------------------------------------------------------------------------
     |
-    | Roster keeps no audit log of its own. With refactor-circus/keen
-    | installed, Keen records every change Roster makes, and Roster shows the
-    | history on its `GET /roster/history` route and its history MCP tool.
-    | Without Keen none of that exists.
+    | Roster keeps no audit log of its own: refactor-circus/keen, installed
+    | with Roster, records every change Roster makes and serves Roster's
+    | history on `GET /roster/history` (`roster.history.index`, behind the
+    | HTTP API Routes middleware) and as `list-roster-history-tool` on the MCP
+    | server. Run Keen's migrations (`php artisan migrate`) for its tables.
     |
     | enabled: On by default (ROSTER_AUDIT_ENABLED). Set to false to keep
-    |          Roster out of the audit log even while Keen is installed: Keen
-    |          records nothing of Roster's, and Roster offers no history.
+    |          Roster out of the audit log: Keen records nothing of Roster's,
+    |          the history route answers 404 and the tool is not offered.
+    |
+    | SECURITY: the history shows who changed what across every user,
+    | organization and team. Reading it needs the global `roster.audit.view`
+    | ability; keep an authentication middleware in `routes.middleware`.
     |
     */
 
@@ -475,13 +480,15 @@ return [
     | Cortex
     |--------------------------------------------------------------------------
     |
-    | When refactor-circus/cortex is installed, the MCP server is registered with it, so
-    | its instructions can be overridden, and the tools join its registry,
-    | so Cortex agents can manage users, organizations and teams. Agents act
-    | as the signed-in user: Roster's permission checks apply, and a run
-    | with no signed-in user is refused. Set `tools` to a list of tool
-    | names, such as ['list-users-tool', 'show-user-tool'], to offer only
-    | some of them.
+    | When refactor-circus/cortex (3.x) is installed, it picks Roster up on
+    | its own: the MCP server is registered with it under the `server` name
+    | (`roster`), so its instructions can be overridden, and the tools (with Keen's
+    | `list-roster-history-tool` while Roster audits) join its registry, so
+    | Cortex agents can manage users, organizations and teams. Agents act as
+    | the signed-in user: Roster's permission checks apply, and a run with no
+    | signed-in user is refused. Set `tools` to a list of tool names, such as
+    | ['list-users-tool', 'show-user-tool'], to offer only some of them.
+    | Without Cortex these keys are not read.
     |
     | enabled: On by default (ROSTER_CORTEX_ENABLED); false keeps Roster out
     |          of Cortex even while it is installed.

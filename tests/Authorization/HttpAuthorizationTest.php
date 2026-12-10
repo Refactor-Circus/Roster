@@ -4,14 +4,22 @@ declare(strict_types=1);
 
 require_once __DIR__.'/fixtures.php';
 
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use RefactorCircus\Keen\Audit\History;
+use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Roster\Domains\Organization\Actions\AddMemberAction;
 use RefactorCircus\Roster\Domains\Organization\Data\AddMemberData;
+use RefactorCircus\Roster\Domains\User\Actions\SuspendUserAction;
 
 it('covers every roster API route', function (): void {
+    // Roster's own routes are the ones its controllers serve: Keen serves
+    // `roster.history.index` in Roster's group, covered below.
     $names = collect(Route::getRoutes()->getRoutesByName())
+        ->filter(fn (RoutingRoute $route): bool => str_starts_with($route->getControllerClass() ?? '', 'RefactorCircus\\Roster\\'))
         ->keys()
-        ->filter(fn (string $name): bool => str_starts_with($name, 'roster.') && ! str_starts_with($name, 'roster.invitations.') && ! str_starts_with($name, 'roster.impersonation.') && $name !== 'roster.transfers.file' && $name !== 'roster.history.index')
+        ->filter(fn (string $name): bool => str_starts_with($name, 'roster.') && ! str_starts_with($name, 'roster.invitations.') && ! str_starts_with($name, 'roster.impersonation.') && $name !== 'roster.transfers.file')
         ->map(fn (string $name): string => substr($name, 7))
         ->sort()
         ->values()
@@ -89,15 +97,33 @@ it('lets a team lead manage their team only', function (): void {
     $this->postJson(route('roster.organizations.teams.store', 'acme'), ['name' => 'Other'])->assertForbidden();
 });
 
-it('needs roster.audit.view for the shared history route', function (): void {
-    // Served by refactor-circus/keystone, which answers guests 401 like Roster's own routes.
+it('serves Keen\'s history route to holders of global roster.audit.view alone while Roster audits', function (): void {
+    // Served by refactor-circus/keen in Roster's route group, which answers
+    // guests 401 like Roster's own routes.
+    config()->set('roster.audit.enabled', true);
+    app(SuspendUserAction::class)->execute(user());
+
     $this->getJson(route('roster.history.index'))->assertUnauthorized();
 
     $this->actingAs($viewer = user())->getJson(route('roster.history.index'))->assertForbidden();
 
-    grant($viewer, 'super-admin');
+    // Nothing but roster.audit.view: no keen.entries.view, no viewAuditLog.
+    grant($viewer, roleGranting(['roster.audit.view']));
 
-    $this->getJson(route('roster.history.index'))->assertNotFound();
+    expect(Gate::has(History::ABILITY))->toBeFalse()
+        ->and(app(Permissions::class)->allows($viewer, 'keen.entries.view'))->toBeFalse();
+
+    $this->getJson(route('roster.history.index'))
+        ->assertOk()
+        ->assertJsonPath('data.0.source', 'roster')
+        ->assertJsonPath('data.0.action', 'user.suspended');
+
+    // Off, Keen answers 404 even to the holder.
+    config()->set('roster.audit.enabled', false);
+
+    $this->getJson(route('roster.history.index'))
+        ->assertNotFound()
+        ->assertJsonPath('message', 'Auditing is turned off for this package.');
 });
 
 it('lets every signed-in user through with authorization off, but still not guests', function (): void {

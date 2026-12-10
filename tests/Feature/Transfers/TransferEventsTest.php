@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use RefactorCircus\Keen\Contracts\UnauditedActionEvent;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 use RefactorCircus\Keystone\Contracts\ActionStartingEvent;
-use RefactorCircus\Keystone\Contracts\UnauditedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Actions\CancelTransferAction;
 use RefactorCircus\Roster\Domains\Transfer\Actions\ConfirmImportAction;
 use RefactorCircus\Roster\Domains\Transfer\Actions\StartExportAction;
@@ -72,7 +72,7 @@ it('applies each row\'s events as the person who confirmed the import', function
     expect($actors)->toBe([$this->owner->getKey(), $this->owner->getKey()]);
 });
 
-it('keeps per-row steps out of the audit log', function (): void {
+it('keeps per-row steps out of Keen\'s audit log', function (): void {
     expect(is_subclass_of(ImportRowApplyingActionEvent::class, UnauditedActionEvent::class))->toBeTrue()
         ->and(is_subclass_of(ImportRowAppliedActionEvent::class, UnauditedActionEvent::class))->toBeTrue()
         ->and(is_subclass_of(TransferFinishedActionEvent::class, UnauditedActionEvent::class))->toBeFalse();

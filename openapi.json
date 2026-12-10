@@ -1301,24 +1301,6 @@
                 ],
                 "title": "UserStatus",
                 "type": "string"
-            },
-            "UserSummaryResource": {
-                "properties": {
-                    "email": {
-                        "type": "string"
-                    },
-                    "id": {},
-                    "name": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "id",
-                    "name",
-                    "email"
-                ],
-                "title": "UserSummaryResource",
-                "type": "object"
             }
         }
     },
@@ -1492,7 +1474,7 @@
                                         {
                                             "properties": {
                                                 "message": {
-                                                    "const": "No audit log is installed. Install refactor-circus/keen to record history.",
+                                                    "const": "No audit log is available.",
                                                     "type": "string"
                                                 }
                                             },
@@ -1608,7 +1590,7 @@
                                     "properties": {
                                         "data": {
                                             "items": {
-                                                "$ref": "#/components/schemas/ImpersonationResource"
+                                                "type": "string"
                                             },
                                             "type": "array"
                                         }
@@ -1620,7 +1602,7 @@
                                 }
                             }
                         },
-                        "description": "Array of `ImpersonationResource`"
+                        "description": "Array of items"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -2301,7 +2283,7 @@
                                     "properties": {
                                         "data": {
                                             "items": {
-                                                "$ref": "#/components/schemas/OrganizationResource"
+                                                "type": "string"
                                             },
                                             "type": "array"
                                         }
@@ -2313,7 +2295,7 @@
                                 }
                             }
                         },
-                        "description": "Array of `OrganizationResource`"
+                        "description": "Array of items"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -2793,7 +2775,7 @@
                                     "properties": {
                                         "data": {
                                             "items": {
-                                                "$ref": "#/components/schemas/InvitationResource"
+                                                "type": "string"
                                             },
                                             "type": "array"
                                         }
@@ -2805,7 +2787,7 @@
                                 }
                             }
                         },
-                        "description": "Array of `InvitationResource`"
+                        "description": "Array of items"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -3176,7 +3158,7 @@
                                     "properties": {
                                         "data": {
                                             "items": {
-                                                "$ref": "#/components/schemas/MemberResource"
+                                                "type": "string"
                                             },
                                             "type": "array"
                                         }
@@ -3188,7 +3170,7 @@
                                 }
                             }
                         },
-                        "description": "Array of `MemberResource`"
+                        "description": "Array of items"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -3548,7 +3530,7 @@
                                     "properties": {
                                         "data": {
                                             "items": {
-                                                "$ref": "#/components/schemas/TeamResource"
+                                                "type": "string"
                                             },
                                             "type": "array"
                                         }
@@ -3560,7 +3542,7 @@
                                 }
                             }
                         },
-                        "description": "Array of `TeamResource`"
+                        "description": "Array of items"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -4122,7 +4104,7 @@
                                     "properties": {
                                         "data": {
                                             "items": {
-                                                "$ref": "#/components/schemas/OrganizationResource"
+                                                "type": "string"
                                             },
                                             "type": "array"
                                         }
@@ -4134,7 +4116,7 @@
                                 }
                             }
                         },
-                        "description": "Array of `OrganizationResource`"
+                        "description": "Array of items"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -4202,7 +4184,7 @@
                                     "properties": {
                                         "data": {
                                             "items": {
-                                                "$ref": "#/components/schemas/UserSummaryResource"
+                                                "type": "string"
                                             },
                                             "type": "array"
                                         }
@@ -4214,7 +4196,7 @@
                                 }
                             }
                         },
-                        "description": "Array of `UserSummaryResource`"
+                        "description": "Array of items"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -4436,7 +4418,7 @@
                                     "properties": {
                                         "data": {
                                             "items": {
-                                                "$ref": "#/components/schemas/TransferResource"
+                                                "type": "string"
                                             },
                                             "type": "array"
                                         }
@@ -4448,7 +4430,7 @@
                                 }
                             }
                         },
-                        "description": "Array of `TransferResource`"
+                        "description": "Array of items"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -4756,7 +4738,7 @@
                                     "properties": {
                                         "data": {
                                             "items": {
-                                                "$ref": "#/components/schemas/UserResource"
+                                                "type": "string"
                                             },
                                             "type": "array"
                                         }
@@ -4768,7 +4750,7 @@
                                 }
                             }
                         },
-                        "description": "Array of `UserResource`"
+                        "description": "Array of items"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -5285,7 +5267,7 @@
                                     "properties": {
                                         "data": {
                                             "items": {
-                                                "$ref": "#/components/schemas/OrganizationResource"
+                                                "type": "string"
                                             },
                                             "type": "array"
                                         }
@@ -5297,7 +5279,7 @@
                                 }
                             }
                         },
-                        "description": "Array of `OrganizationResource`"
+                        "description": "Array of items"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"

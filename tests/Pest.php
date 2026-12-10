@@ -42,12 +42,13 @@ uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
 
 /**
  * Call a Roster tool as an MCP client does, through tool search, with its
- * answer checked against the tool's output schema.
+ * answer checked against the tool's output schema. An instance names a tool
+ * another package adds to RosterServer, such as Keen's history tool.
  *
- * @param  class-string<Tool>  $tool
+ * @param  class-string<Tool>|Tool  $tool
  * @param  array<string, mixed>  $arguments
  */
-function mcpTool(string $tool, array $arguments = []): TestResponse
+function mcpTool(string|Tool $tool, array $arguments = []): TestResponse
 {
     // Through tool search, as a client calls it, with its output schema checked.
     return McpTools::call(RosterServer::class, $tool, $arguments);

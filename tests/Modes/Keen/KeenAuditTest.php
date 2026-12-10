@@ -5,7 +5,8 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
-use RefactorCircus\Keystone\Audit\History;
+use RefactorCircus\Keen\Audit\History;
+use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListHistoryTool;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Roster\Domains\Impersonation\Actions\StartImpersonationAction;
@@ -20,7 +21,6 @@ use RefactorCircus\Roster\Domains\User\Data\SuspendUserData;
 use RefactorCircus\Roster\Domains\User\Data\UpdateProfileData;
 use RefactorCircus\Roster\Domains\User\Data\UpdateUserData;
 use RefactorCircus\Roster\Facades\Roster;
-use RefactorCircus\Roster\Mcp\Tools\ListRosterHistoryTool;
 use RefactorCircus\Roster\Tests\Fixtures\Billing\InvoicePaidActionEvent;
 use RefactorCircus\Roster\Tests\Fixtures\Billing\InvoicePayingActionEvent;
 
@@ -122,7 +122,7 @@ it('leaves an old entry\'s scim_token context as written, and still serves it', 
     grant($auditor = user(), 'super-admin');
     $this->actingAs($auditor);
 
-    mcpTool(ListRosterHistoryTool::class)->assertOk()->assertSee('user.suspended');
+    mcpTool(new ListHistoryTool(app(PackageRegistry::class)->get('roster')))->assertOk()->assertSee('user.suspended');
 });
 
 it('records the import a change came from', function (): void {
@@ -185,11 +185,11 @@ it('offers the history tool once Keen is installed, behind roster.audit.view', f
     app(SuspendUserAction::class)->execute(user());
     config()->set('roster.authorization.enabled', true);
 
-    mcpTool(ListRosterHistoryTool::class)->assertHasErrors(['Unauthorized.']);
+    mcpTool(new ListHistoryTool(app(PackageRegistry::class)->get('roster')))->assertHasErrors(['Unauthorized.']);
 
     $this->actingAs($viewer = user());
-    mcpTool(ListRosterHistoryTool::class)->assertHasErrors(['Unauthorized.']);
+    mcpTool(new ListHistoryTool(app(PackageRegistry::class)->get('roster')))->assertHasErrors(['Unauthorized.']);
 
     grant($viewer, roleGranting(['roster.audit.view']));
-    mcpTool(ListRosterHistoryTool::class)->assertOk()->assertSee('user.suspended');
+    mcpTool(new ListHistoryTool(app(PackageRegistry::class)->get('roster')))->assertOk()->assertSee('user.suspended');
 });

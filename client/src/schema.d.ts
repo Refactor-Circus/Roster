@@ -1,4 +1,4 @@
-// openapi.json sha256: f17451f8df8995484447a5c0f04bcc50409ee144cad9b6c925a28652b3ad3ea6
+// openapi.json sha256: b35f1df2a75e1a70505c5291250b84097ef110471ba3b16c25b88ea5f8e07397
 // Generated from openapi.json; do not edit. Regenerate with: composer client:generate
 export interface paths {
     "/exports": {
@@ -1053,12 +1053,6 @@ export interface components {
          * @enum {string}
          */
         UserStatus: "active" | "pending" | "suspended" | "deactivated";
-        /** UserSummaryResource */
-        UserSummaryResource: {
-            email: string;
-            id: unknown;
-            name: string;
-        };
     };
     responses: {
         /** @description Unauthenticated */
@@ -1185,7 +1179,7 @@ export interface operations {
                         message: "Auditing is turned off for this package.";
                     } | {
                         /** @constant */
-                        message: "No audit log is installed. Install refactor-circus/keen to record history.";
+                        message: "No audit log is available.";
                     };
                 };
             };
@@ -1220,14 +1214,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `ImpersonationResource` */
+            /** @description Array of items */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["ImpersonationResource"][];
+                        data: string[];
                     };
                 };
             };
@@ -1562,14 +1556,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `OrganizationResource` */
+            /** @description Array of items */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["OrganizationResource"][];
+                        data: string[];
                     };
                 };
             };
@@ -1840,14 +1834,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `InvitationResource` */
+            /** @description Array of items */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["InvitationResource"][];
+                        data: string[];
                     };
                 };
             };
@@ -2046,14 +2040,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `MemberResource` */
+            /** @description Array of items */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["MemberResource"][];
+                        data: string[];
                     };
                 };
             };
@@ -2246,14 +2240,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `TeamResource` */
+            /** @description Array of items */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["TeamResource"][];
+                        data: string[];
                     };
                 };
             };
@@ -2565,14 +2559,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `OrganizationResource` */
+            /** @description Array of items */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["OrganizationResource"][];
+                        data: string[];
                     };
                 };
             };
@@ -2605,14 +2599,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `UserSummaryResource` */
+            /** @description Array of items */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["UserSummaryResource"][];
+                        data: string[];
                     };
                 };
             };
@@ -2722,14 +2716,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `TransferResource` */
+            /** @description Array of items */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["TransferResource"][];
+                        data: string[];
                     };
                 };
             };
@@ -2881,14 +2875,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `UserResource` */
+            /** @description Array of items */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["UserResource"][];
+                        data: string[];
                     };
                 };
             };
@@ -3199,14 +3193,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `OrganizationResource` */
+            /** @description Array of items */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["OrganizationResource"][];
+                        data: string[];
                     };
                 };
             };

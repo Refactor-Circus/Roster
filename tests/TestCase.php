@@ -13,6 +13,7 @@ use Laravel\Passport\PassportServiceProvider;
 use LogicException;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Impex\ImpexServiceProvider;
+use RefactorCircus\Keen\KeenServiceProvider;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Authorization\Contracts\Roles;
 use RefactorCircus\Keystone\Authorization\GatePermissions;
@@ -62,6 +63,9 @@ abstract class TestCase extends Orchestra
     }
 
     /**
+     * Roster's required suite packages boot as a host auto-discovers them:
+     * Impex, then Keen, then Roster.
+     *
      * @return array<int, class-string>
      */
     protected function getPackageProviders($app): array
@@ -70,6 +74,7 @@ abstract class TestCase extends Orchestra
             PassportServiceProvider::class,
             McpServiceProvider::class,
             ImpexServiceProvider::class,
+            KeenServiceProvider::class,
             RosterServiceProvider::class,
         ];
     }
@@ -103,10 +108,14 @@ abstract class TestCase extends Orchestra
         $app['config']->set('passport.private_key', $keys['private']);
         $app['config']->set('passport.public_key', $keys['public']);
 
-        // Impex and Cortex are dev dependencies; their own dashboard
-        // registration is no part of Roster, so it stays off here.
+        // Impex's and Cortex's own dashboard registration is no part of
+        // Roster, so it stays off here.
         $app['config']->set('impex.ui.enabled', false);
         $app['config']->set('cortex.ui.enabled', false);
+        // Keen is always booted, as in every host, but Roster's entries and
+        // their queries stay out of the way: tests/Modes/Keen (KeenTestCase)
+        // turns Roster's auditing back on, and a test that needs it sets it.
+        $app['config']->set('roster.audit.enabled', false);
 
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('database.default', 'testing');
@@ -163,9 +172,9 @@ abstract class TestCase extends Orchestra
             default_migration_path(),
             dirname(__DIR__).'/workbench/database/migrations',
             dirname(__DIR__).'/database/migrations',
-            // Impex's migrations are publish-only; refactor-circus/impex is a dev dependency.
+            // Impex's migrations are publish-only.
             dirname(__DIR__).'/vendor/refactor-circus/impex/database/migrations',
-            // refactor-circus/keen is a dev dependency; KeenTestCase boots it.
+            // Keen's audit tables: Keen is booted in every test.
             dirname(__DIR__).'/vendor/refactor-circus/keen/database/migrations',
         ];
     }

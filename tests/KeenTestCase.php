@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Roster\Tests;
 
-use RefactorCircus\Keen\KeenServiceProvider;
-
 /**
- * Roster booted with refactor-circus/keen recording the suite-wide audit log.
+ * Roster recording to refactor-circus/keen's suite-wide audit log. Keen is
+ * booted in every test (TestCase); this mode turns `roster.audit.enabled`
+ * back on, so Roster's hooks are registered and its changes recorded.
  */
 abstract class KeenTestCase extends TestCase
 {
-    protected function getPackageProviders($app): array
+    protected function defineEnvironment($app): void
     {
-        return [
-            ...parent::getPackageProviders($app),
-            KeenServiceProvider::class,
-        ];
+        parent::defineEnvironment($app);
+
+        $app['config']->set('roster.audit.enabled', true);
     }
 }

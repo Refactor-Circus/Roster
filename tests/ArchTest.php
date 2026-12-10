@@ -298,6 +298,29 @@ arch('Roster uses nothing from Cortex: Cortex registers its own screens')
     ->expect('RefactorCircus\Cortex')
     ->not->toBeUsedIn('RefactorCircus\Roster');
 
+/**
+ * What Keystone 3 removed or moved to Keen and Cortex, and Roster's own
+ * history tool, which Keen's replaced. This file names them to look for them;
+ * the CHANGELOG and UPGRADE.md, which describe the move, are not searched.
+ */
+const KEYSTONE_2_NAMES = [
+    'RefactorCircus\Keystone\Audit\\',
+    'RefactorCircus\Keystone\Cortex\\',
+    'RefactorCircus\Keystone\Contracts\UnauditedActionEvent',
+    'RefactorCircus\Keystone\Mcp\Tools\ListHistoryTool',
+    'RefactorCircus\Keystone\Http\Controllers\HistoryController',
+    'ListRosterHistoryTool',
+    'CortexIntegration',
+    'withoutHistory',
+    'loadHistoryRoutes',
+    'registerCortex',
+    '->audits()',
+];
+
+arch('nothing Roster ships names what Keystone 3 removed')
+    ->expect(fn (): array => rosterFilesContaining(['src', 'config'], KEYSTONE_2_NAMES))
+    ->toBeEmpty();
+
 arch('Roster ships no redirect-domains UI')
     ->expect(fn (): array => rosterFilesContaining(['src', 'resources'], ['redirect-domains', 'RedirectDomain']))
     ->toBeEmpty();
