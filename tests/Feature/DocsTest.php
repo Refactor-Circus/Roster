@@ -916,12 +916,12 @@ it('writes the 3.0 upgrade guide in UPGRADE.md', function (): void {
     }
 });
 
-it('writes the unreleased v3.0.0 notes in the CHANGELOG', function (): void {
-    $unreleased = changelogVersion('Unreleased');
+it('writes the v3.0.0 notes in the CHANGELOG', function (): void {
+    $unreleased = changelogVersion('v3.0.0');
     $breaking = (string) markdownSection($unreleased, 'Breaking');
     $changed = (string) markdownSection($unreleased, 'Changed');
 
-    expect($unreleased)->toContain('To be released as v3.0.0')
+    expect($unreleased)->toContain('Released as v3.0.0')
         ->toContain('UPGRADE.md')
         ->and($breaking)->not->toBe('');
 
