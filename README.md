@@ -758,7 +758,7 @@ and commit `dist/atrium/` (with `integration.json`) with the sources. The module
 
 ## Cortex
 
-Install [`refactor-circus/cortex`](https://github.com/Refactor-Circus/cortex) `^3.0` and Cortex picks Roster up by itself: it registers Roster's MCP server (as `roster`, from `roster.cortex.server`) and every tool in `RosterServer::TOOLS`, tagged `roster`, plus Keen's `list-roster-history-tool` while Roster audits. Nothing needs registering in your app, and Roster names no Cortex class. Cortex agents can then manage users, organizations and teams, and you can publish new versions of the server instructions and tool descriptions in Cortex.
+Install [`refactor-circus/cortex`](https://github.com/Refactor-Circus/cortex) `^3.0` and Cortex picks Roster up by itself: it registers Roster's MCP server (as `roster`, from `roster.cortex.server`) and every tool in `RosterServer::TOOLS`, tagged `roster`, plus Keen's `list-roster-history-tool` while Roster audits. Agents see each tool as `roster__{tool}` (`roster__list-users-tool`), so it never collides with another package's tool of the same name; Roster's own MCP server, `roster.cortex.tools` and published tool descriptions keep the bare names. Nothing needs registering in your app, and Roster names no Cortex class. Cortex agents can then manage users, organizations and teams, and you can publish new versions of the server instructions and tool descriptions in Cortex.
 
 - Agents act as the **signed-in user**, so Roster's authorization checks apply. A run with no signed-in user is refused.
 - Limit what agents see with `roster.cortex.tools` (a list of tool names), or keep Roster out of Cortex with `roster.cortex.enabled` (`ROSTER_CORTEX_ENABLED`, on by default).

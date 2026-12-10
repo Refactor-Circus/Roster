@@ -35,3 +35,9 @@
 - Rationale: user chose the root fix: Scramble reads only /vendor/ paths by reflection; symlinked sibling checkouts made it AST-analyse Keystone's JsonResource::collection().
 - Date: 2026-12-09
 - Raised by: build (group 1)
+
+## D-007: Cortex 3 now namespaces pulled package tools as `{key}__{tool}` (Cortex D-014); what changes here?
+- Choice: Cortex tests and docs use the namespaced names; the package's own tool names are unchanged.
+- Rationale: user chose namespacing in Cortex to end 8 cross-package name collisions
+- Date: 2026-12-09
+- Raised by: Cortex rework (D-014)
