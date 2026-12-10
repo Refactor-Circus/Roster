@@ -54,3 +54,15 @@
 **Outside the list.** `AGENTS.md`: `CLAUDE.md` is a symlink to it, so editing CLAUDE.md is editing AGENTS.md.
 
 **Deviations.** None.
+
+## Rework round 1
+
+**Files.** `dist/atrium/build.json`.
+
+**Fixed.**
+- Stale `dist/atrium` (blocker, `FrontendModuleTest` "built for the shared API 2.0"). Group 1 regenerated `client/src/schema.d.ts`, one of the module's build inputs (`../client/src`), without rebuilding. I ran `pnpm install --frozen-lockfile` and `pnpm build` in `atrium/` (pnpm 10.18.0 through npx, since pnpm is not on this machine's PATH). The change is type-only, so the emitted JS and CSS are byte-identical and only the `hash` in `build.json` changes.
+- Stale Ringside files (blocker, `ringside check`). I ran `composer exec ringside sync`, which wrote the two stale generated files. Both are gitignored copies in the worktree (`.agents/`); tracked `AGENTS.md` was already current, so no tracked file changed. `ringside check` now passes.
+
+**Tests.** `composer test:unit`: 1154 passed (3901 assertions).
+
+**Outside the list.** None.
