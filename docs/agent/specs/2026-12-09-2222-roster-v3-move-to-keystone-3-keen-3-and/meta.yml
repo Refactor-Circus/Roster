@@ -10,6 +10,7 @@ standards:
   refactor-circus/standards:
     version: dev-main
     reference: a5b675396232
+runs:
   - workflow: ring-master-factory
     run_id: wf_387c64cf-7da
     result: needs-decision
