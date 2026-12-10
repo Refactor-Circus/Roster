@@ -2,7 +2,27 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Roster/compare/v3.0.1...HEAD)
 
-To be released as v3.0.0. Roster 3.0 runs on Keystone 3.0, Keen 3.0 and Cortex 3.0. Keystone 3 keeps only generic helpers: the audit seams Roster used move to Keen, Keen serves Roster's history route and MCP tool, and Cortex picks Roster up by itself. What Roster records, who may read its history and which tools agents get are unchanged. [UPGRADE.md](UPGRADE.md) has the steps.
+### Changed
+
+- Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
+
+### Fixed
+
+- Composer could not install any `laravel/mcp` release: Packagist lists `PKSA-88pq-9bwm-q4nh` with a version range that matches every release. `composer.json` now ignores that ID; the issue it describes was fixed in `laravel/mcp` 1.1.0 and 0.9.7.
+
+## [v3.0.1](https://github.com/Refactor-Circus/Roster/compare/v3.0.0...v3.0.1) - 2026-12-10
+
+### Changed
+
+- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
+
+### Fixed
+
+- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
+
+## [v3.0.0](https://github.com/Refactor-Circus/Roster/compare/v2.1.0...v3.0.0) - 2026-12-09
+
+Released as v3.0.0. Roster 3.0 runs on Keystone 3.0, Keen 3.0 and Cortex 3.0. Keystone 3 keeps only generic helpers: the audit seams Roster used move to Keen, Keen serves Roster's history route and MCP tool, and Cortex picks Roster up by itself. What Roster records, who may read its history and which tools agents get are unchanged. [UPGRADE.md](UPGRADE.md) has the steps.
 
 ### Breaking
 
@@ -17,16 +37,6 @@ To be released as v3.0.0. Roster 3.0 runs on Keystone 3.0, Keen 3.0 and Cortex 3
 - **Cortex pulls Roster.** Roster no longer registers itself with Cortex; Cortex 3 finds Roster's server (`roster`) and tools in Keystone's package registry, with Keen's `list-roster-history-tool` while Roster audits. `roster.cortex.enabled`, `roster.cortex.tools` and `roster.cortex.server` are read by Cortex as before. `refactor-circus/cortex` stays a suggestion, now `^3.0`.
 - `extra.branch-alias.dev-main` is `3.0.x-dev`.
 - The test suite boots Keen in every test, with `roster.audit.enabled` off outside the audit tests, and the `TransfersUnavailable` test mode is replaced by per-test `roster.transfers.enabled` checks.
-
-## [v3.0.1](https://github.com/Refactor-Circus/Roster/compare/v2.1.0...v3.0.1) - 2026-12-10
-
-### Changed
-
-- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
-
-### Fixed
-
-- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
 
 ## [v2.1.0](https://github.com/Refactor-Circus/Roster/compare/v2.0.0...v2.1.0) - 2026-12-09
 
