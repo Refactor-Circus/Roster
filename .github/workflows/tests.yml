@@ -145,7 +145,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         # Must stay in step with composer.json: php ^8.5 and
-        # laravel/framework ^13.35.
+        # laravel/framework ^13.46.
         php: [8.5]
         laravel: [13.*]
         stability: [prefer-lowest, prefer-stable]
