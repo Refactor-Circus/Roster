@@ -14,6 +14,6 @@ depends on: 1
 files: README.md, UPGRADE.md, CHANGELOG.md, tests/Feature/DocsTest.php
 criteria: 10
 
-- [ ] 2.1 Update DocsTest for the new wording
-- [ ] 2.2 Update README, UPGRADE.md and CHANGELOG.md
-- [ ] 2.3 Run composer test:unit; all green
+- [x] 2.1 Update DocsTest for the new wording
+- [x] 2.2 Update README, UPGRADE.md and CHANGELOG.md
+- [x] 2.3 Run composer test:unit; all green
