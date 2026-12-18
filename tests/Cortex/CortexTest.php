@@ -16,10 +16,11 @@ use RefactorCircus\Roster\Domains\User\Mcp\Tools\ListUsersTool;
 use RefactorCircus\Roster\Mcp\RosterServer;
 
 /*
- * Cortex 3 picks Roster up on its own from Keystone's package registry:
+ * Cortex 4 picks Roster up on its own from Keystone's package registry:
  * Roster calls nothing of Cortex's, and `roster.cortex.*` decides what is
- * offered. Keen (booted in every test) adds `list-roster-history-tool` to
- * RosterServer while Roster audits, and Cortex offers it with the rest.
+ * offered. Cortex 4 reads the tools RosterServer::createContext() serves, so
+ * the `list-roster-history-tool` Roster adds while it audits and
+ * `roster.keen.history.mcp` is on reaches agents with the rest.
  * Cortex registers every Roster tool as `roster__{tool}` (Cortex D-014);
  * `roster.cortex.tools` and description overrides keep the bare names.
  */
@@ -46,8 +47,14 @@ it('offers every Roster tool to Cortex agents as roster__{tool}, tagged roster',
     }
 });
 
-it('leaves Keen\'s history tool on Roster\'s own server, out of Cortex', function (): void {
+it('offers agents the history tool Roster adds to its server while it audits, and not once roster.keen.history.mcp is off', function (): void {
     config()->set('roster.audit.enabled', true);
+    app()->forgetInstance(ToolRegistry::class);
+
+    expect(app(ToolRegistry::class)->names())->toContain('roster__list-roster-history-tool');
+
+    config()->set('roster.keen.history.mcp', false);
+    app()->forgetInstance(ToolRegistry::class);
 
     expect(app(ToolRegistry::class)->names())->not->toContain('roster__list-roster-history-tool');
 });

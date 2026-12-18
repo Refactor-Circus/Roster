@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Roster requires Keystone 3, Keen 3 and Impex 3 of the suite: Keen records
+ * Roster requires Keystone 4, Keen 4 and Impex 4 of the suite: Keen records
  * its changes and serves its history, and its CSV import and export run on
- * Impex. Cortex 3 picks Roster up on its own, so it is only suggested, and a
+ * Impex. Cortex 4 picks Roster up on its own, so it is only suggested, and a
  * development dependency for tests/Cortex.
  *
  * @return array<string, mixed>
@@ -38,23 +38,23 @@ function rosterSuitePackages(string $section): array
     return $packages;
 }
 
-it('requires Impex 3, Keen 4 and Keystone 3 and no other suite package', function (): void {
+it('requires Impex 4, Keen 4 and Keystone 4 and no other suite package', function (): void {
     expect(rosterSuitePackages('require'))->toBe([
-        'refactor-circus/impex' => '^3.0',
+        'refactor-circus/impex' => '^4.0',
         'refactor-circus/keen' => '^4.0',
-        'refactor-circus/keystone' => '^3.0',
+        'refactor-circus/keystone' => '^4.0',
     ])
         ->and(array_keys((array) rosterComposer()['require']))->toContain('php', 'laravel/framework', 'laravel/mcp');
 });
 
-it('needs Cortex 3 only to test against it, and neither Keen nor Impex as a development dependency', function (): void {
-    expect(rosterSuitePackages('require-dev'))->toHaveKey('refactor-circus/cortex', '^3.0')
+it('needs Cortex 4 only to test against it, and neither Keen nor Impex as a development dependency', function (): void {
+    expect(rosterSuitePackages('require-dev'))->toHaveKey('refactor-circus/cortex', '^4.0')
         ->not->toHaveKeys(['refactor-circus/keen', 'refactor-circus/impex'])
         ->and(rosterSuitePackages('require'))->not->toHaveKey('refactor-circus/cortex');
 });
 
-it('aliases main as the 3.0 branch', function (): void {
-    expect(rosterComposer()['extra']['branch-alias']['dev-main'] ?? null)->toBe('3.0.x-dev');
+it('aliases main as the 4.0 branch', function (): void {
+    expect(rosterComposer()['extra']['branch-alias']['dev-main'] ?? null)->toBe('4.0.x-dev');
 });
 
 it('neither requires, suggests nor conflicts with Atrium', function (): void {

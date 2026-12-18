@@ -877,7 +877,7 @@ it('describes the v3 wiring in the Boost skill and CLAUDE.md', function (string 
     'CLAUDE.md' => [
         'CLAUDE.md', [
             "Keen::authorizeHistory('roster'", 'Keen::audits(', "Keen's `AuditHooks`", 'RefactorCircus\Keen\Contracts\UnauditedActionEvent',
-            'KeenServiceProvider', 'Cortex 3', '`roster.transfers.enabled`', '`roster.cortex.enabled`',
+            'KeenServiceProvider', 'Cortex 4', '`roster.transfers.enabled`', '`roster.cortex.enabled`',
         ],
     ],
 ]);

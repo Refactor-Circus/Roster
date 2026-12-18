@@ -8,7 +8,7 @@ use Laravel\Ai\AiServiceProvider;
 use RefactorCircus\Cortex\CortexServiceProvider;
 
 /**
- * Roster with Cortex 3 installed and loaded after Keen (the base TestCase's),
+ * Roster with Cortex 4 installed and loaded after Keen (the base TestCase's),
  * which Cortex requires, and authorization on. Cortex picks Roster up on its
  * own.
  */
