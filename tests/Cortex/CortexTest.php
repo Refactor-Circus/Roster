@@ -46,15 +46,10 @@ it('offers every Roster tool to Cortex agents as roster__{tool}, tagged roster',
     }
 });
 
-it('offers Keen\'s history tool for Roster only while Roster audits', function (): void {
-    expect(app(ToolRegistry::class)->names())->not->toContain('roster__list-roster-history-tool');
-
+it('leaves Keen\'s history tool on Roster\'s own server, out of Cortex', function (): void {
     config()->set('roster.audit.enabled', true);
 
-    $tools = app(ToolRegistry::class);
-
-    expect($tools->names())->toContain('roster__list-roster-history-tool')
-        ->and($tools->tagsFor('roster__list-roster-history-tool'))->toContain('roster');
+    expect(app(ToolRegistry::class)->names())->not->toContain('roster__list-roster-history-tool');
 });
 
 it('offers only the tools listed in config', function (): void {

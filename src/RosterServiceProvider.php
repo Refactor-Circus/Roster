@@ -52,7 +52,7 @@ use RefactorCircus\Roster\Support\Users;
  *
  * Roster describes itself to refactor-circus/keystone in `definition()`, so
  * the shared base classes find its config, routes and MCP server by
- * namespace. Keen serves its history route and tool, and Cortex offers its
+ * namespace. Roster serves its history route and tool through Keen, and Cortex offers its
  * server and tools to agents, each on its own.
  */
 class RosterServiceProvider extends PackageServiceProvider
@@ -103,11 +103,15 @@ class RosterServiceProvider extends PackageServiceProvider
      */
     public function boot(): void
     {
-        // Keen serves Roster's history (`GET roster/history`,
-        // `list-roster-history-tool`) while Roster audits; reading it needs
+        // Roster serves its history through Keen (`GET roster/history`,
+        // `list-roster-history-tool`) while Roster audits and its
+        // `roster.keen.history.*` flags are on; reading it needs
         // `roster.audit.view` globally.
         $this->app->make(Keen::class)->authorizeHistory('roster', fn (?Authenticatable $user): bool => $this->app->make(Authorizer::class)
             ->check($user instanceof Model ? $user : null, 'roster.audit.view'));
+        $this->loadApiRoutesFrom(function (): void {
+            $this->app->make(Keen::class)->historyRoutes('roster');
+        });
 
         // Core models' policies, from `roster.policies`: Roster's own checks ask
         // them. Package resources register their own policies.

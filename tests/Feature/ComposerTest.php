@@ -38,10 +38,10 @@ function rosterSuitePackages(string $section): array
     return $packages;
 }
 
-it('requires Impex, Keen and Keystone 3 and no other suite package', function (): void {
+it('requires Impex 3, Keen 4 and Keystone 3 and no other suite package', function (): void {
     expect(rosterSuitePackages('require'))->toBe([
         'refactor-circus/impex' => '^3.0',
-        'refactor-circus/keen' => '^3.0',
+        'refactor-circus/keen' => '^4.0',
         'refactor-circus/keystone' => '^3.0',
     ])
         ->and(array_keys((array) rosterComposer()['require']))->toContain('php', 'laravel/framework', 'laravel/mcp');

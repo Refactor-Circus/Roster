@@ -115,7 +115,8 @@ it('leaves an old entry\'s scim_token context as written, and still serves it', 
 
     expect(keenEntry('user.suspended')->context['scim_token'] ?? null)->toBe(['id' => 7, 'name' => 'Okta']);
 
-    $this->getJson(route('roster.history.index'))
+    // Keen 4 serves history to signed-in users only.
+    $this->actingAs(user())->getJson(route('roster.history.index'))
         ->assertOk()
         ->assertJsonPath('data.0.action', 'user.suspended');
 
@@ -166,7 +167,10 @@ it('leaves the subject and scope of other packages\' events to the audit log', f
 it('serves Roster\'s history once Keen is installed, behind roster.audit.view', function (): void {
     app(SuspendUserAction::class)->execute($grace = user(['name' => 'Grace']));
 
-    $this->getJson(route('roster.history.index'))
+    // Keen 4 refuses a guest, then lets any signed-in user through while authorization is off.
+    $this->getJson(route('roster.history.index'))->assertUnauthorized();
+
+    $this->actingAs(user())->getJson(route('roster.history.index'))
         ->assertOk()
         ->assertJsonPath('data.0.action', 'user.suspended');
 
