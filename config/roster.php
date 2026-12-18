@@ -466,14 +466,23 @@ return [
     |--------------------------------------------------------------------------
     |
     | Roster keeps no audit log of its own: refactor-circus/keen, installed
-    | with Roster, records every change Roster makes and serves Roster's
-    | history on `GET /roster/history` (`roster.history.index`, behind the
-    | HTTP API Routes middleware) and as `list-roster-history-tool` on the MCP
-    | server. Run Keen's migrations (`php artisan migrate`) for its tables.
+    | with Roster, records every change Roster makes. Roster serves that
+    | history itself, through Keen, on `GET /roster/history`
+    | (`roster.history.index`, behind the HTTP API Routes middleware) and as
+    | `list-roster-history-tool` on the MCP server. Run Keen's migrations
+    | (`php artisan migrate`) for its tables.
     |
-    | enabled: On by default (ROSTER_AUDIT_ENABLED). Set to false to keep
-    |          Roster out of the audit log: Keen records nothing of Roster's,
-    |          the history route answers 404 and the tool is not offered.
+    | enabled:             On by default (ROSTER_AUDIT_ENABLED). Set to false
+    |                      to keep Roster out of the audit log: Keen records
+    |                      nothing of Roster's, the history route answers
+    |                      404 and the tool is not offered.
+    | keen.history.routes: Whether Roster registers its history route. On by
+    |                      default (ROSTER_KEEN_HISTORY_ROUTES); only the
+    |                      boolean true serves it. Re-run `route:cache`
+    |                      after changing it.
+    | keen.history.mcp:    Whether the MCP server offers the history tool. On
+    |                      by default (ROSTER_KEEN_HISTORY_MCP); only the
+    |                      boolean true offers it.
     |
     | SECURITY: the history shows who changed what across every user,
     | organization and team. Reading it needs the global `roster.audit.view`
@@ -485,6 +494,13 @@ return [
         'enabled' => filter_var(env('ROSTER_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    'keen' => [
+        'history' => [
+            'routes' => filter_var(env('ROSTER_KEEN_HISTORY_ROUTES', true), FILTER_VALIDATE_BOOLEAN),
+            'mcp' => filter_var(env('ROSTER_KEEN_HISTORY_MCP', true), FILTER_VALIDATE_BOOLEAN),
+        ],
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Cortex
@@ -492,8 +508,8 @@ return [
     |
     | When refactor-circus/cortex (3.x) is installed, it picks Roster up on
     | its own: the MCP server is registered with it under the `server` name
-    | (`roster`), so its instructions can be overridden, and the tools (with Keen's
-    | `list-roster-history-tool` while Roster audits) join its registry, so
+    | (`roster`), so its instructions can be overridden, and the tools it
+    | declares in `RosterServer::TOOLS` join its registry, so
     | Cortex agents can manage users, organizations and teams. Agents act as
     | the signed-in user: Roster's permission checks apply, and a run with no
     | signed-in user is refused. Set `tools` to a list of tool names, such as

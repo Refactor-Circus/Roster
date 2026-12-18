@@ -46,10 +46,12 @@ final readonly class Audit
         $hooks->context(fn (object $event, ?Model $subject): array => $this->context());
         $hooks->scope(fn (object $event, array $models, ?Model $subject): ?Model => $this->ownsEvent($event) ? $this->organization($models, $subject) : null);
 
+        // The user model's password column, redacted for that model only.
         $password = $this->users->column('password');
+        $user = $this->userModel();
 
-        if ($password !== null) {
-            $hooks->redact($password);
+        if ($password !== null && $user !== null) {
+            $hooks->redactFor($user, $password);
         }
     }
 

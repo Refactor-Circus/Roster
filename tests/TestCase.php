@@ -8,6 +8,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Foundation\Testing\DatabaseTransactionsManager;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\PassportServiceProvider;
 use LogicException;
@@ -51,6 +52,9 @@ abstract class TestCase extends Orchestra
     protected function setUp(): void
     {
         parent::setUp();
+
+        // No test reaches the network: an HTTP call without a fake fails.
+        Http::preventStrayRequests();
 
         $permissions = $this->app->make(Permissions::class);
         $bound = $permissions instanceof ImpersonationAwarePermissions

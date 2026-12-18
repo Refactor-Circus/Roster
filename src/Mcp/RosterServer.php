@@ -7,8 +7,10 @@ namespace RefactorCircus\Roster\Mcp;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
+use Laravel\Mcp\Server\ServerContext;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\ToolSearch;
+use RefactorCircus\Keen\Keen;
 use RefactorCircus\Keystone\Mcp\Server;
 use RefactorCircus\Roster\Domains\Impersonation\Mcp\Tools\ListImpersonationsTool;
 use RefactorCircus\Roster\Domains\Impersonation\Mcp\Tools\StartImpersonationTool;
@@ -79,7 +81,7 @@ use RefactorCircus\Roster\Domains\User\Mcp\Tools\UpdateUserTool;
     'A user\'s current organization and team are set with switch-context-tool. '.
     'Every tool needs an ability (e.g. roster.users.update) in the organization or team it acts on, or globally; '.
     'the application decides who holds which, and an organization\'s owner holds every organization ability in it. '.
-    'Every change is recorded in the refactor-circus/keen audit log while Roster audits; then list-roster-history-tool (served by Keen) '.
+    'Every change is recorded in the refactor-circus/keen audit log while Roster audits; then list-roster-history-tool (served through Keen) '.
     'reads Roster\'s history, for holders of the global roster.audit.view ability. '.
     'Bulk changes go through CSV (show-import-template-tool gives each import type\'s columns): start-import-tool previews every row without changing anything, and only '.
     'confirm-import-tool applies it; start-export-tool builds a CSV whose download link show-transfer-tool returns. '.
@@ -89,8 +91,9 @@ use RefactorCircus\Roster\Domains\User\Mcp\Tools\UpdateUserTool;
 final class RosterServer extends Server
 {
     /**
-     * Every tool the server declares, behind ToolSearch. Keen adds
-     * `list-roster-history-tool` to the same group while Roster audits.
+     * Every tool the server declares, behind ToolSearch. The context adds
+     * Keen's `list-roster-history-tool` to the same group while Roster
+     * audits and `roster.keen.history.mcp` is on.
      *
      * @var array<int, class-string<Tool>>
      */
@@ -176,4 +179,15 @@ final class RosterServer extends Server
     protected array $tools = [
         ToolSearch::class => self::TOOLS,
     ];
+
+    /**
+     * The declared tools plus Keen's history tool behind ToolSearch, decided
+     * again for every context, so building one twice adds it once.
+     */
+    public function createContext(): ServerContext
+    {
+        $this->tools = [ToolSearch::class => [...self::TOOLS, ...app(Keen::class)->historyTools('roster')]];
+
+        return parent::createContext();
+    }
 }
