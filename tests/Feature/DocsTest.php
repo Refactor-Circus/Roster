@@ -819,12 +819,12 @@ it('names Keen\'s AuditHooks for audit context in the README and the Boost skill
         ->and(markdownSection(packageFile(BOOST_SKILL), 'Auditing'))->toContain("Keen's `AuditHooks`");
 });
 
-it('says in the README that Keen is installed with Roster and serves Roster\'s history', function (): void {
+it('says in the README that Keen is installed with Roster and Roster serves its history through it', function (): void {
     $auditing = (string) markdownSection(readme(), 'Auditing');
 
     foreach ([
         'installed with Roster', '`roster.audit.enabled`', '`ROSTER_AUDIT_ENABLED`', '`Roster::auditing()`',
-        'Keen serves', '`GET /roster/history`', '`roster.history.index`', '`list-roster-history-tool`',
+        'Roster serves its own history through Keen', '`roster.keen.history.routes`', '`roster.keen.history.mcp`', '`GET /roster/history`', '`roster.history.index`', '`list-roster-history-tool`',
         '`roster.audit.view`', '`keen.entries.view`', '`viewAuditLog`', '404',
     ] as $needle) {
         expect($auditing)->toContain($needle);
@@ -857,7 +857,8 @@ it('says in the README that Cortex picks Roster up by itself', function (): void
 
     expect($section)->toContain('`roster.cortex.enabled`')
         ->toContain('`roster.cortex.tools`')
-        ->toContain('`list-roster-history-tool`')
+        ->toContain('`RosterServer::TOOLS`')
+        ->not->toContain('`list-roster-history-tool`')
         ->toContain('Nothing needs registering')
         ->not->toContain('Roster registers its MCP server');
 });

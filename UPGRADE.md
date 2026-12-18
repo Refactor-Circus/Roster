@@ -1,5 +1,15 @@
 # Upgrade guide
 
+## Upgrading to 4.0 from 3.x
+
+Roster 4.0 runs on Keen 4.0, which no longer adds a history route or tool to other packages: Roster serves its own.
+
+1. **Require Keen 4.** `composer require refactor-circus/roster:^4.0` brings `refactor-circus/keen` `^4.0`; follow Keen's upgrade guide for the host (drop `routes`, `mcp` and `except` from a published `config/keen.php`).
+2. **History flags.** `GET /roster/history` (`roster.history.index`) and `list-roster-history-tool` keep their path, names and rule and are on by default. Turn either off with `roster.keen.history.routes` / `roster.keen.history.mcp` (`ROSTER_KEEN_HISTORY_ROUTES`, `ROSTER_KEEN_HISTORY_MCP`); only the boolean `true` serves. Add the `keen` section to a published `config/roster.php`, and re-run `php artisan route:cache`.
+3. **Guests are refused.** Keen 4 answers 401 to a guest on the history route even with `roster.authorization.enabled` off.
+4. **Cortex agents no longer get the history tool.** Cortex pulls `RosterServer::TOOLS`; drop `roster__list-roster-history-tool` from agents.
+5. **Password redaction is scoped.** Roster redacts the user model's password column for that model only (`redactFor()`), no longer for every model's field of the same name.
+
 ## Upgrading to 3.0 from 2.x
 
 Roster 3.0 runs on Keystone 3.0, Keen 3.0 and Cortex 3.0. Keystone 3 keeps only generic helpers: the audit seams Roster used (audit hooks, the `UnauditedActionEvent` contract, the history rule) now live in Keen, Keen serves Roster's history route and MCP tool itself, and Cortex picks Roster up by itself. What Roster records, who may read its history and which tools agents get are unchanged.

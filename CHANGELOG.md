@@ -2,7 +2,14 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Roster/compare/v3.0.2...HEAD)
 
+### Breaking
+
+- Require `refactor-circus/keen` `^4.0`. Roster serves its own history: `Keen::historyRoutes('roster')` in its API group and `Keen::historyTools('roster')` in `RosterServer::createContext()`, behind the new strict `roster.keen.history.routes` / `roster.keen.history.mcp` flags (both on by default). Cortex no longer offers `roster__list-roster-history-tool`. See [UPGRADE.md](UPGRADE.md).
+- The user model's password column is redacted with `redactFor()` for that model only, replacing the removed global `AuditHooks::redact()`.
+
 ### Changed
+
+- The test suite refuses stray HTTP requests (`Http::preventStrayRequests()`).
 
 - Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
 
