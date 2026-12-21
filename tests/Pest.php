@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Str;
+use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\SearchTools;
+use Laravel\Mcp\Server\Transport\FakeTransporter;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions as PermissionsContract;
 use RefactorCircus\Keystone\Authorization\Contracts\Roles;
 use RefactorCircus\Keystone\Testing\FakeRoles;
@@ -20,6 +23,7 @@ use RefactorCircus\Roster\Mcp\RosterServer;
 use RefactorCircus\Roster\Tests\AuthorizationTestCase;
 use RefactorCircus\Roster\Tests\CortexTestCase;
 use RefactorCircus\Roster\Tests\DefaultsTestCase;
+use RefactorCircus\Roster\Tests\HistoryOffTestCase;
 use RefactorCircus\Roster\Tests\KeenTestCase;
 use RefactorCircus\Roster\Tests\RenamedTablesTestCase;
 use RefactorCircus\Roster\Tests\TestCase;
@@ -37,6 +41,7 @@ uses(UlidTestCase::class)->in('Modes/Ulid');
 uses(TestCase::class)->in('Modes/Owned');
 uses(KeenTestCase::class)->in('Modes/Keen');
 uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
+uses(HistoryOffTestCase::class)->in('Modes/HistoryOff');
 
 /**
  * Run `$callback` with an environment variable set in every place Laravel's
@@ -215,4 +220,25 @@ function parityGaps(): array
         'http' => $root.'/Domains/*/Http/Requests/*.php',
         'mcp' => $root.'/Domains/*/Mcp/Requests/*.php',
     ], PARITY_EXCEPTIONS);
+}
+
+/**
+ * The names RosterServer's tool search finds for a query, as an MCP client
+ * searches its catalog.
+ *
+ * @return list<string>
+ */
+function rosterCatalogToolNames(string $query): array
+{
+    $search = (new RosterServer(new FakeTransporter))->createContext()->tools()
+        ->first(fn (Tool $tool): bool => $tool instanceof SearchTools);
+
+    if (! $search instanceof SearchTools) {
+        throw new RuntimeException('RosterServer offers no search_tools entry point.');
+    }
+
+    /** @var array{tools: list<array{name: string}>} $found */
+    $found = json_decode((string) $search->handle(new Request(['query' => $query, 'limit' => 50]))->content(), true, 512, JSON_THROW_ON_ERROR);
+
+    return array_column($found['tools'], 'name');
 }

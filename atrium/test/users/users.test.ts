@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/users/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis } from '@refactor-circus/atrium/testing'
 import { ada, confirmWith, grace, mountRosterPage, page, resetRosterPages, rosterCalls, screensApi } from './support'
 import { clearAtriumData, mockAtriumApi, useRouter } from '@refactor-circus/atrium/testing'
@@ -42,6 +42,8 @@ describe('roster.users', () => {
     expect(tableRow(wrapper, 'roster-user-row-7').find('a').attributes('href')).toBe('/roster/users/7')
     expect(tableRow(wrapper, 'roster-user-row-8').text()).toContain('grace@example.com')
     expect(wrapper.find('[data-testid="roster-users-tab-active"]').attributes('aria-current')).toBe('page')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the deleted users on the deleted tab, through trashed=only', async () => {
@@ -55,6 +57,8 @@ describe('roster.users', () => {
     expect(rosterCalls('GET', '/users').at(-1)?.query).toEqual({ trashed: 'only' })
     expect(wrapper.find('[data-testid="roster-users-tab-deleted"]').attributes('aria-current')).toBe('page')
     expect(wrapper.find('[data-testid="roster-user-restore-7"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('sends the status filter and search as the endpoint\'s query, from the form and the URL', async () => {
@@ -83,6 +87,8 @@ describe('roster.users', () => {
     await settle()
 
     expect(rosterCalls('GET', '/users').at(-1)?.query).toEqual({})
+
+    await expectAccessible(wrapper)
   })
 
   it('pages by the page number the endpoint answers with', async () => {
@@ -102,6 +108,8 @@ describe('roster.users', () => {
     await settle()
 
     expect(rosterCalls('GET', '/users').at(-1)?.query).toEqual({ status: 'active' })
+
+    await expectAccessible(wrapper)
   })
 
   it('approves a pending user from its row, then reloads', async () => {
@@ -118,6 +126,8 @@ describe('roster.users', () => {
     expect(call?.path).toBe('/users/8/approve')
     expect(call?.body).toBeUndefined()
     expect(rosterCalls('GET', '/users')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('restores a deleted user from the deleted tab, then reloads', async () => {
@@ -131,6 +141,8 @@ describe('roster.users', () => {
     expect(call?.path).toBe('/users/7/restore')
     expect(call?.body).toBeUndefined()
     expect(rosterCalls('GET', '/users')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('purges a deleted user only after a confirmation', async () => {
@@ -150,6 +162,8 @@ describe('roster.users', () => {
 
     expect(rosterCalls('DELETE', '/users/{user}/purge')[0]?.path).toBe('/users/7/purge')
     expect(rosterCalls('GET', '/users')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('links to the create page and the transfers', async () => {
@@ -160,6 +174,8 @@ describe('roster.users', () => {
     expect(wrapper.find('[data-testid="roster-users-new"]').attributes('href')).toBe('/roster/users/create')
     expect(wrapper.find('[data-testid="roster-users-transfers"]').attributes('href')).toBe('/roster/transfers')
     expect(wrapper.find('[data-testid="roster-users-empty"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access state on a 403', async () => {
@@ -169,6 +185,8 @@ describe('roster.users', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-users-table"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access notice when an action answers 403', async () => {
@@ -180,5 +198,7 @@ describe('roster.users', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-users-table"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

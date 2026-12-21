@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import OrganizationsWidget from '../src/components/widgets/OrganizationsWidget.vue'
 import UserStatusWidget from '../src/components/widgets/UserStatusWidget.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mountIntegration, reply, resetPackageApis, type PackageBody, mockPackageApi } from '@refactor-circus/atrium/testing'
 import fixture from '@refactor-circus/atrium/fixtures/integrations/roster.json'
 
@@ -68,6 +68,8 @@ describe('roster.user-status', () => {
       suspended: 'Suspended2',
       deactivated: 'Deactivated2'
     })
+
+    await expectAccessible(wrapper)
   })
 
   it('shows a status it has no label for by its key', async () => {
@@ -78,6 +80,8 @@ describe('roster.user-status', () => {
     const wrapper = await mount(UserStatusWidget, 'roster.user-status')
 
     expect(wrapper.find('[data-status="archived"]').text()).toBe('archived1')
+
+    await expectAccessible(wrapper)
   })
 
   it('renders the no-access card on a 403', async () => {
@@ -88,6 +92,8 @@ describe('roster.user-status', () => {
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-user-status-total"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="atrium-error-card"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('renders the error card on any other failure', async () => {
@@ -97,6 +103,8 @@ describe('roster.user-status', () => {
 
     expect(wrapper.find('[data-testid="atrium-error-card"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -119,6 +127,8 @@ describe('roster.organizations', () => {
       teams: 'Teams12',
       pending_invitations: 'Pending invitations4'
     })
+
+    await expectAccessible(wrapper)
   })
 
   it('renders the no-access card on a 403', async () => {
@@ -128,6 +138,8 @@ describe('roster.organizations', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-organizations-count"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('renders the error card on any other failure', async () => {
@@ -136,6 +148,8 @@ describe('roster.organizations', () => {
     const wrapper = await mount(OrganizationsWidget, 'roster.organizations')
 
     expect(wrapper.find('[data-testid="atrium-error-card"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 

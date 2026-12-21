@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/organizations/[organization]/teams/[team].vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, mountRosterPage, page, resetRosterPages, rosterCalls, screensApi } from '../users/support'
 import { acmeDetail, linusMember, opsDetail, owner, pendingMember } from './support'
@@ -57,6 +57,8 @@ describe('roster.team', () => {
     expect(wrapper.find('[data-testid="roster-team-organization"]').text()).toBe('Acme')
     expect(wrapper.find('[data-testid="roster-team-member-7"]').text()).toContain('Ada Lovelace')
     expect(wrapper.find('[data-testid="atrium-page-header-back"]').attributes('href')).toBe('/roster/organizations/acme?tab=teams')
+
+    await expectAccessible(wrapper)
   })
 
   it('adds one of the organization\'s members who is not in the team yet, then reloads', async () => {
@@ -75,6 +77,8 @@ describe('roster.team', () => {
     expect(call?.path).toBe('/organizations/acme/teams/ops/members')
     expect(call?.body).toEqual({ user: '9' })
     expect(rosterCalls('GET', '/organizations/{organization}/teams/{team}')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('removes a member, then reloads', async () => {
@@ -88,6 +92,8 @@ describe('roster.team', () => {
     expect(call?.path).toBe('/organizations/acme/teams/ops/members/7')
     expect(call?.body).toBeUndefined()
     expect(rosterCalls('GET', '/organizations/{organization}/teams/{team}')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('updates the team with the old form\'s fields, then reloads', async () => {
@@ -104,6 +110,8 @@ describe('roster.team', () => {
     expect(call?.path).toBe('/organizations/acme/teams/ops')
     expect(call?.body).toEqual({ name: 'Operations', slug: 'ops', status: 'inactive', status_reason: 'Merged' })
     expect(rosterCalls('GET', '/organizations/{organization}/teams/{team}')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field errors of a 422 on update', async () => {
@@ -114,6 +122,8 @@ describe('roster.team', () => {
     await settle()
 
     expect(wrapper.text()).toContain('The slug is taken.')
+
+    await expectAccessible(wrapper)
   })
 
   it('deletes the team only after a confirmation, then returns to the teams tab', async () => {
@@ -133,6 +143,8 @@ describe('roster.team', () => {
 
     expect(rosterCalls('DELETE', '/organizations/{organization}/teams/{team}')[0]?.path).toBe('/organizations/acme/teams/ops')
     await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe('/roster/organizations/acme?tab=teams'))
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access notice when an action answers 403', async () => {
@@ -143,6 +155,8 @@ describe('roster.team', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access state on a 403', async () => {
@@ -152,6 +166,8 @@ describe('roster.team', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-team-members"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the not-found state on a 404', async () => {
@@ -160,5 +176,7 @@ describe('roster.team', () => {
     const wrapper = await mountRosterPage(Page, PATH)
 
     expect(wrapper.find('[data-testid="roster-not-found"]').text()).toContain('This team was not found.')
+
+    await expectAccessible(wrapper)
   })
 })

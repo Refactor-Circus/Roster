@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/impersonations/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis } from '@refactor-circus/atrium/testing'
 import { endedImpersonation, impersonation, mountRosterPage, page, resetRosterPages, rosterCalls, screensApi } from './support'
 import { clearAtriumData, mockAtriumApi, useRouter } from '@refactor-circus/atrium/testing'
@@ -48,6 +48,13 @@ describe('roster.impersonations', () => {
     const ended = tableRow(wrapper, 'roster-impersonation-01JENDED')
     expect(ended.text()).toContain('stopped')
     expect(ended.find('[data-testid="roster-impersonation-stop"]').exists()).toBe(false)
+
+    const table = wrapper.find('[data-testid="roster-impersonations-table"]')
+    expect(table.attributes('tabindex')).toBe('0')
+    expect(table.attributes('role')).toBe('region')
+    expect(table.attributes('aria-label')).toBe('Impersonations')
+
+    await expectAccessible(wrapper)
   })
 
   it('pages by the page number the endpoint answers with', async () => {
@@ -58,6 +65,8 @@ describe('roster.impersonations', () => {
     await settle()
 
     expect(rosterCalls('GET', '/impersonations').at(-1)?.query).toEqual({ page: '2' })
+
+    await expectAccessible(wrapper)
   })
 
   it('stops an impersonation through impersonations.destroy, then reloads', async () => {
@@ -74,6 +83,8 @@ describe('roster.impersonations', () => {
     expect(call?.path).toBe('/impersonations/01JIMPERSONATION')
     expect(call?.body).toBeUndefined()
     expect(rosterCalls('GET', '/impersonations')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access notice when stop answers 403', async () => {
@@ -88,6 +99,8 @@ describe('roster.impersonations', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-impersonations-table"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('says so when the impersonation to stop is gone (404)', async () => {
@@ -101,6 +114,8 @@ describe('roster.impersonations', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="roster-action-error"]').text()).toContain('Not found.')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access state when the list answers 403', async () => {
@@ -110,6 +125,8 @@ describe('roster.impersonations', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-impersonations-table"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows an empty state with no impersonations', async () => {
@@ -118,5 +135,7 @@ describe('roster.impersonations', () => {
     const wrapper = await mountRosterPage(Page, '/roster/impersonations')
 
     expect(wrapper.find('[data-testid="roster-impersonations-empty"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

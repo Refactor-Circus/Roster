@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/organizations/create.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis } from '@refactor-circus/atrium/testing'
 import { mountRosterPage, resetRosterPages, rosterCalls, screensApi } from '../users/support'
 import { acmeDetail } from './support'
@@ -59,6 +59,8 @@ describe('roster.organization-create', () => {
     })
     // The page navigates after the answer; `settle()` may return first.
     await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/roster/organizations/acme'))
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field errors of a 422 and stays on the form', async () => {
@@ -74,6 +76,8 @@ describe('roster.organization-create', () => {
     expect(wrapper.text()).toContain('The name is taken.')
     expect(wrapper.text()).toContain('That domain is in use.')
     expect(useRouter().currentRoute.value.path).toBe('/roster/organizations/create')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access notice on a 403', async () => {
@@ -85,5 +89,7 @@ describe('roster.organization-create', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/transfers/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageCall, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { mountRosterPage, page, resetRosterPages, rosterCalls, screensApi } from '../users/support'
 import { catchDownloads, CSV, finishedExport, pendingImport } from './support'
@@ -69,6 +69,8 @@ describe('roster.transfers', () => {
     expect(row.text()).toContain('Ada Lovelace')
     expect(row.text()).toContain('Awaiting confirmation')
     expect(tableRow(wrapper, `roster-transfer-row-${finishedExport.id}`).text()).toContain('Export users')
+
+    await expectAccessible(wrapper)
   })
 
   it('filters by the organization in the URL, sent as the endpoint\'s query, and pages', async () => {
@@ -83,6 +85,8 @@ describe('roster.transfers', () => {
     await settle()
 
     expect(rosterCalls('GET', '/transfers').at(-1)?.query).toEqual({ organization: 'acme', page: '2' })
+
+    await expectAccessible(wrapper)
   })
 
   it('downloads the template of the picked import type through the signed-in client', async () => {
@@ -98,6 +102,8 @@ describe('roster.transfers', () => {
     expect(call?.path).toBe('/imports/templates/import_members')
     expect(call?.query).toEqual({ type: 'import_members' })
     expect(saved).toEqual([{ href: 'blob:roster-1', download: 'roster-import_members-template.csv' }])
+
+    await expectAccessible(wrapper)
   })
 
   it('starts an import with the old form\'s fields as multipart, then opens the transfer', async () => {
@@ -117,6 +123,8 @@ describe('roster.transfers', () => {
     expect(call?.body).toEqual(expect.stringContaining('filename="people.csv"'))
     expect(call?.body).toEqual(expect.stringContaining('ada@example.com,Ada'))
     await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe(`/roster/transfers/${pendingImport.id}`))
+
+    await expectAccessible(wrapper)
   })
 
   it('leaves a blank organization out of the import', async () => {
@@ -130,6 +138,8 @@ describe('roster.transfers', () => {
     const body = String(rosterCalls('POST', '/imports')[0]?.body)
     expect(body).toMatch(/name="type"\r\n\r\nimport_members\r\n/)
     expect(body).not.toContain('name="organization"')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field errors of a 422 on import and stays on the list', async () => {
@@ -141,6 +151,8 @@ describe('roster.transfers', () => {
 
     expect(wrapper.find('[data-testid="roster-import-form"]').text()).toContain('The file field is required.')
     expect(useRouter().currentRoute.value.path).toBe('/roster/transfers')
+
+    await expectAccessible(wrapper)
   })
 
   it('starts a members export with its organization, then opens the transfer', async () => {
@@ -154,6 +166,8 @@ describe('roster.transfers', () => {
 
     expect(rosterCalls('POST', '/exports')[0]?.body).toEqual({ type: 'export_members', organization: 'acme' })
     await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe(`/roster/transfers/${finishedExport.id}`))
+
+    await expectAccessible(wrapper)
   })
 
   it('starts an organizations export with its external source filter only', async () => {
@@ -169,6 +183,8 @@ describe('roster.transfers', () => {
     await settle()
 
     expect(rosterCalls('POST', '/exports')[0]?.body).toEqual({ type: 'export_organizations', filters: { external_source: 'crm' } })
+
+    await expectAccessible(wrapper)
   })
 
   it('starts a users export with the type alone', async () => {
@@ -184,6 +200,8 @@ describe('roster.transfers', () => {
     await settle()
 
     expect(rosterCalls('POST', '/exports')[0]?.body).toEqual({ type: 'export_users' })
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field errors of a 422 on export', async () => {
@@ -195,6 +213,8 @@ describe('roster.transfers', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="roster-export-form"]').text()).toContain('The organization field is required.')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access notice when starting answers 403', async () => {
@@ -205,6 +225,8 @@ describe('roster.transfers', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access state when the list answers 403', async () => {
@@ -214,5 +236,7 @@ describe('roster.transfers', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-transfers-table"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 })

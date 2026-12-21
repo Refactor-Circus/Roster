@@ -185,7 +185,7 @@ arch('tables are named through Tables, never as literals')
     ->expect(fn (): array => Arch::literalTableNames(
         [...array_values(array_filter(
             array_map(fn (SplFileInfo $file): string => $file->getPathname(), iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../src', FilesystemIterator::SKIP_DOTS)))),
-            fn (string $path): bool => str_ends_with($path, '.php') && ! str_ends_with($path, 'Support/Tables.php'),
+            fn (string $path): bool => str_ends_with($path, '.php') && ! str_ends_with(str_replace('\\', '/', $path), 'Support/Tables.php'),
         )), ...(array) glob(__DIR__.'/../database/migrations/*.php'), ...(array) glob(__DIR__.'/../database/migrations/*/*.php')],
         array_values(array_diff(Tables::DEFAULTS, ['users'])),
     ))
@@ -211,7 +211,7 @@ function rosterFilesContaining(array $folders, array $needles, array $except = [
 
         foreach ($files as $file) {
             /** @var SplFileInfo $file */
-            $path = str_replace(__DIR__.'/../', '', $file->getPathname());
+            $path = str_replace('\\', '/', str_replace(__DIR__.'/../', '', $file->getPathname()));
 
             foreach ($except as $excluded) {
                 if ($path === $excluded || str_starts_with($path, rtrim($excluded, '/').'/')) {
@@ -266,7 +266,7 @@ function rosterGuardianMentions(array $paths, string $root = __DIR__.'/..'): arr
             /** @var SplFileInfo $file */
             foreach (file($file->getPathname()) ?: [] as $number => $line) {
                 if (stripos($line, 'guardian') !== false) {
-                    $found[] = substr($file->getPathname(), strlen($root)).':'.($number + 1);
+                    $found[] = str_replace('\\', '/', substr($file->getPathname(), strlen($root))).':'.($number + 1);
                 }
             }
         }
@@ -339,7 +339,7 @@ function rosterSourceFiles(): array
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../src', FilesystemIterator::SKIP_DOTS)) as $file) {
         /** @var SplFileInfo $file */
         if ($file->getExtension() === 'php') {
-            $files[] = 'src/'.substr($file->getPathname(), strlen(__DIR__.'/../src/'));
+            $files[] = 'src/'.str_replace('\\', '/', substr($file->getPathname(), strlen(__DIR__.'/../src/')));
         }
     }
 
@@ -398,7 +398,7 @@ function rosterAtriumMentions(array $paths, string $root = __DIR__.'/..'): array
 
         foreach ($files as $file) {
             /** @var SplFileInfo $file */
-            $relative = substr($file->getPathname(), strlen($root));
+            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($root)));
 
             if (str_starts_with($relative, 'workbench/storage/') || str_starts_with($relative, 'workbench/bootstrap/cache/')) {
                 continue;
@@ -501,7 +501,7 @@ function rosterViewFiles(): array
 
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
         /** @var SplFileInfo $file */
-        $files[] = substr($file->getPathname(), strlen($root));
+        $files[] = str_replace('\\', '/', substr($file->getPathname(), strlen($root)));
     }
 
     sort($files);

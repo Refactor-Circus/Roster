@@ -308,13 +308,13 @@ While it does, Roster teaches Keen about its records through Keen's `AuditHooks`
 
 ### Reading it
 
-Keen serves every suite package's history, Roster's included. While Roster audits:
+Roster serves its own history through Keen. While Roster audits:
 
-- `GET /roster/history` (`roster.history.index`, in Roster's API group behind `roster.routes.middleware`) and `list-roster-history-tool` on Roster's MCP server serve Roster's history. Keen registers both; Roster declares neither. Roster renders no history itself; a UI reads it from there or from Keen.
-- Roster tells Keen who may read it (`Keen::authorizeHistory('roster', ...)`): holders of the global `roster.audit.view`. They need nothing of Keen's own, such as `keen.entries.view`.
+- `GET /roster/history` (`roster.history.index`, in Roster's API group behind `roster.routes.middleware`) and `list-roster-history-tool` on Roster's MCP server serve Roster's history. Roster registers the route with `Keen::historyRoutes('roster')` and adds the tool with `Keen::historyTools('roster')`, each only while its flag is the boolean `true`: `roster.keen.history.routes` (`ROSTER_KEEN_HISTORY_ROUTES`) and `roster.keen.history.mcp` (`ROSTER_KEEN_HISTORY_MCP`), both on by default. Re-run `route:cache` after changing the routes flag. Roster renders no history itself; a UI reads it from there or from Keen.
+- Roster tells Keen who may read it (`Keen::authorizeHistory('roster', ...)`): holders of the global `roster.audit.view`. Guests are always refused (401), even with `roster.authorization.enabled` off. They need nothing of Keen's own, such as `keen.entries.view`.
 - If your app hasn't defined the `viewAuditLog` Gate ability that Keen and every package's history ask, Roster defines it as the global `roster.audit.view` ability. Define your own to take over.
 
-Otherwise the route answers 404, and the tool is not offered (to MCP clients or to Cortex). Keen's `keen.history` config can also stop it serving them.
+Otherwise the route answers 404, and the tool is not offered. Keen's `keen.history.enabled` turns every package's history off. Cortex pulls only `RosterServer::TOOLS`, so the history tool stays on Roster's own server.
 
 Record your app's own events with Keen directly: `Keen::record('invoice.paid')->on($invoice)->in($organization)->save();`.
 
@@ -643,7 +643,7 @@ The API is what a UI builds on, Atrium v2 included: besides one route per Action
 | POST | `/roster/users/{user}/impersonate` | `roster.users.impersonate` |
 | GET | `/roster/impersonations` | `roster.impersonations.index` |
 | DELETE | `/roster/impersonations/{impersonation}` | `roster.impersonations.destroy` |
-| GET | `/roster/history` | `roster.history.index` (Roster's history, served by Keen; global `roster.audit.view`; 404 while `roster.audit.enabled` is off) |
+| GET | `/roster/history` | `roster.history.index` (Roster's history, served through Keen while `roster.keen.history.routes` is on; global `roster.audit.view`; 404 while `roster.audit.enabled` is off) |
 | POST | `/roster/imports` | `roster.imports.store` (multipart `file`, or `content`) |
 | GET | `/roster/imports/templates/{type}` | `roster.imports.templates.show` (CSV template; any signed-in user) |
 | POST | `/roster/imports/{transfer}/confirm` | `roster.imports.confirm` |
@@ -666,7 +666,7 @@ MCP tools (all behind Laravel MCP's tool search):
 | Teams | `list-teams-tool`, `show-team-tool`, `create-team-tool`, `update-team-tool`, `delete-team-tool`, `add-team-member-tool`, `remove-team-member-tool` |
 | Invitations | `list-invitations-tool`, `create-invitation-tool`, `revoke-invitation-tool`, `accept-invitation-tool`, `decline-invitation-tool` |
 | Impersonation | `start-impersonation-tool`, `list-impersonations-tool`, `stop-impersonation-tool` |
-| History | `list-roster-history-tool` (added by Keen while Roster audits) |
+| History | `list-roster-history-tool` (Keen's tool, added by the server while Roster audits and `roster.keen.history.mcp` is on) |
 | CSV import and export | `show-import-template-tool`, `start-import-tool`, `confirm-import-tool`, `start-export-tool`, `list-transfers-tool`, `show-transfer-tool`, `cancel-transfer-tool` |
 
 ### Changing a user's status
@@ -758,7 +758,7 @@ and commit `dist/atrium/` (with `integration.json`) with the sources. The module
 
 ## Cortex
 
-Install [`refactor-circus/cortex`](https://github.com/Refactor-Circus/cortex) `^3.0` and Cortex picks Roster up by itself: it registers Roster's MCP server (as `roster`, from `roster.cortex.server`) and every tool in `RosterServer::TOOLS`, tagged `roster`, plus Keen's `list-roster-history-tool` while Roster audits. Agents see each tool as `roster__{tool}` (`roster__list-users-tool`), so it never collides with another package's tool of the same name; Roster's own MCP server, `roster.cortex.tools` and published tool descriptions keep the bare names. Nothing needs registering in your app, and Roster names no Cortex class. Cortex agents can then manage users, organizations and teams, and you can publish new versions of the server instructions and tool descriptions in Cortex.
+Install [`refactor-circus/cortex`](https://github.com/Refactor-Circus/cortex) `^4.0` and Cortex picks Roster up by itself: it registers Roster's MCP server (as `roster`, from `roster.cortex.server`) and every tool in `RosterServer::TOOLS`, tagged `roster`, plus the history tool Roster's server adds while `roster.keen.history.mcp` is on. Agents see each tool as `roster__{tool}` (`roster__list-users-tool`), so it never collides with another package's tool of the same name; Roster's own MCP server, `roster.cortex.tools` and published tool descriptions keep the bare names. Nothing needs registering in your app, and Roster names no Cortex class. Cortex agents can then manage users, organizations and teams, and you can publish new versions of the server instructions and tool descriptions in Cortex.
 
 - Agents act as the **signed-in user**, so Roster's authorization checks apply. A run with no signed-in user is refused.
 - Limit what agents see with `roster.cortex.tools` (a list of tool names), or keep Roster out of Cortex with `roster.cortex.enabled` (`ROSTER_CORTEX_ENABLED`, on by default).
