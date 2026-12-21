@@ -266,7 +266,7 @@ function rosterGuardianMentions(array $paths, string $root = __DIR__.'/..'): arr
             /** @var SplFileInfo $file */
             foreach (file($file->getPathname()) ?: [] as $number => $line) {
                 if (stripos($line, 'guardian') !== false) {
-                    $found[] = substr($file->getPathname(), strlen($root)).':'.($number + 1);
+                    $found[] = str_replace('\\', '/', substr($file->getPathname(), strlen($root))).':'.($number + 1);
                 }
             }
         }
@@ -501,7 +501,7 @@ function rosterViewFiles(): array
 
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
         /** @var SplFileInfo $file */
-        $files[] = substr($file->getPathname(), strlen($root));
+        $files[] = str_replace('\\', '/', substr($file->getPathname(), strlen($root)));
     }
 
     sort($files);
