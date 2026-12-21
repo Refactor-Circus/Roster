@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/transfers/[transfer].vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { mountRosterPage, resetRosterPages, rosterCalls, screensApi } from '../users/support'
 import { catchDownloads, CSV, failedImport, finishedExport, pendingImport, runningImport } from './support'
@@ -62,6 +62,8 @@ describe('roster.transfer', () => {
     expect(tableRow(wrapper, 'roster-transfer-line-3').text()).toContain('Already a user.')
     expect(wrapper.find('[data-testid="atrium-page-header-back"]').attributes('href')).toBe('/roster/transfers?organization=acme')
     expect(wrapper.find('[data-testid="roster-transfer-download"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('pages the rows through rows_page', async () => {
@@ -73,6 +75,8 @@ describe('roster.transfer', () => {
 
     expect(useRouter().currentRoute.value.query).toEqual({ rows_page: '2' })
     expect(rosterCalls('GET', '/transfers/{transfer}').at(-1)?.query).toEqual({ rows_page: '2' })
+
+    await expectAccessible(wrapper)
   })
 
   it('confirms an import awaiting confirmation, then reloads', async () => {
@@ -86,6 +90,8 @@ describe('roster.transfer', () => {
     expect(call?.path).toBe(`/imports/${pendingImport.id}/confirm`)
     expect(call?.body).toBeUndefined()
     expect(rosterCalls('GET', '/transfers/{transfer}')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('cancels a transfer that has not finished, then reloads', async () => {
@@ -99,6 +105,8 @@ describe('roster.transfer', () => {
     expect(call?.path).toBe(`/transfers/${pendingImport.id}`)
     expect(call?.body).toBeUndefined()
     expect(rosterCalls('GET', '/transfers/{transfer}')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the progress of a running import, which can be cancelled but not confirmed', async () => {
@@ -109,6 +117,8 @@ describe('roster.transfer', () => {
     expect(wrapper.find('[data-testid="roster-transfer-progress"]').text()).toContain('1 of 2')
     expect(wrapper.find('[data-testid="roster-transfer-confirm"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="roster-transfer-cancel"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the error of a failed import, with no actions', async () => {
@@ -119,6 +129,8 @@ describe('roster.transfer', () => {
     expect(wrapper.find('[data-testid="roster-transfer-error"]').text()).toContain('The file has no email column.')
     expect(wrapper.find('[data-testid="roster-transfer-confirm"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="roster-transfer-cancel"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('downloads a finished export through the signed-in client', async () => {
@@ -135,6 +147,8 @@ describe('roster.transfer', () => {
     expect(rosterCalls('GET', '/transfers/{transfer}/download')[0]?.path).toBe(`/transfers/${finishedExport.id}/download`)
     expect(saved).toEqual([{ href: 'blob:roster-1', download: `roster-export_users-${finishedExport.id}.csv` }])
     expect(wrapper.find('[data-testid="atrium-page-header-back"]').attributes('href')).toBe('/roster/transfers')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows Roster\'s message when confirming answers 422', async () => {
@@ -145,6 +159,8 @@ describe('roster.transfer', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="roster-transfer-action-errors"]').text()).toContain('This import has expired.')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access notice when an action answers 403', async () => {
@@ -155,6 +171,8 @@ describe('roster.transfer', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access state on a 403', async () => {
@@ -164,6 +182,8 @@ describe('roster.transfer', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-transfer-title"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the not-found state on a 404', async () => {
@@ -172,5 +192,7 @@ describe('roster.transfer', () => {
     const wrapper = await mountRosterPage(Page, PATH)
 
     expect(wrapper.find('[data-testid="roster-not-found"]').text()).toContain('This transfer was not found.')
+
+    await expectAccessible(wrapper)
   })
 })

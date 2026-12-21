@@ -206,7 +206,11 @@ async function startExport(): Promise<void> {
                     layout="list"
                     class="min-h-24 w-full"
                     data-testid="roster-import-file"
-                  />
+                  >
+                    <template #file-leading="{ ui }">
+                      <UAvatar icon="i-lucide-file-spreadsheet" :class="ui.fileLeadingAvatar()" />
+                    </template>
+                  </UFileUpload>
                 </UFormField>
                 <div>
                   <UButton type="submit" icon="i-lucide-upload" :loading="importing.busy.value" data-testid="roster-import-submit">{{ t('roster.transfers.import.submit') }}</UButton>

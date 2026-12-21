@@ -20,6 +20,8 @@ import type { TableColumn } from '@refactor-circus/atrium/ui'
  * (`roster.impersonations.index`), newest first, a page at a time, ported
  * from v1's `impersonations/index`. One that has not ended can be stopped
  * (`roster.impersonations.destroy`); Roster answers 403 to a user who may not.
+ * The table is a labelled, focusable region: when it scrolls sideways and no
+ * row has a stop button, a keyboard can still reach and scroll it.
  */
 const { t } = useI18n()
 const route = useRoute()
@@ -64,7 +66,15 @@ async function stop(impersonation: RosterImpersonation): Promise<void> {
           <RosterActionError :action="action" />
 
           <UEmpty v-if="impersonations.length === 0" icon="i-lucide-venetian-mask" :title="t('roster.impersonations.empty')" data-testid="roster-impersonations-empty" />
-          <UTable v-else :data="impersonations" :columns="columns" data-testid="roster-impersonations-table">
+          <UTable
+            v-else
+            :data="impersonations"
+            :columns="columns"
+            tabindex="0"
+            role="region"
+            :aria-label="t('roster.impersonations.title')"
+            data-testid="roster-impersonations-table"
+          >
             <template #impersonator-cell="{ row: { original: impersonation } }">
               <span :data-testid="`roster-impersonation-${impersonation.id}`">{{ userName(impersonation.impersonator) ?? t('roster.users.none') }}</span>
             </template>

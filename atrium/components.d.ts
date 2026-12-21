@@ -20,6 +20,7 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     UAlert: typeof import('@refactor-circus/atrium/ui')['UAlert']
+    UAvatar: typeof import('@refactor-circus/atrium/ui')['UAvatar']
     UBadge: typeof import('@refactor-circus/atrium/ui')['UBadge']
     UButton: typeof import('@refactor-circus/atrium/ui')['UButton']
     UCard: typeof import('@refactor-circus/atrium/ui')['UCard']

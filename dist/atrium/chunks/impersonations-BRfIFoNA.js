@@ -65,6 +65,9 @@ var A = {
 							key: 1,
 							data: E(K),
 							columns: E(J),
+							tabindex: "0",
+							role: "region",
+							"aria-label": E(I)("roster.impersonations.title"),
 							"data-testid": "roster-impersonations-table"
 						}, {
 							"impersonator-cell": D(({ row: { original: e } }) => [b("span", { "data-testid": `roster-impersonation-${e.id}` }, T(E(r)(e.impersonator) ?? E(I)("roster.users.none")), 9, M)]),
@@ -91,7 +94,11 @@ var A = {
 								_: 1
 							}, 8, ["loading", "onClick"]))])]),
 							_: 1
-						}, 8, ["data", "columns"])),
+						}, 8, [
+							"data",
+							"columns",
+							"aria-label"
+						])),
 						S(t, {
 							current: E(q).current,
 							last: E(q).last,

@@ -476,7 +476,7 @@ var w = {
 	{
 		path: "/roster/impersonations",
 		name: "roster-impersonations",
-		component: () => import("./chunks/impersonations-DQHMWqxA.js")
+		component: () => import("./chunks/impersonations-BRfIFoNA.js")
 	},
 	{
 		path: "/roster/invitations/:token",
@@ -512,7 +512,7 @@ var w = {
 	{
 		path: "/roster/transfers",
 		name: "roster-transfers",
-		component: () => import("./chunks/transfers-CY0nKxkA.js")
+		component: () => import("./chunks/transfers-DJ3TNHRj.js")
 	},
 	{
 		path: "/roster/users/:user",

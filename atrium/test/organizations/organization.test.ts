@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/organizations/[organization]/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, mountRosterPage, page, resetRosterPages, rosterCalls, screensApi } from '../users/support'
 import { clearAtriumData, mockAtriumApi, useRouter } from '@refactor-circus/atrium/testing'
@@ -73,6 +73,8 @@ describe('roster.organization', () => {
       expect(tableRow(wrapper, 'roster-member-row-7').text()).toContain('ops')
       expect(wrapper.find('[data-testid="roster-member-remove-7"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="roster-organization-no-owner"]').exists()).toBe(false)
+
+      await expectAccessible(wrapper)
     })
 
     it('adds a member by user key, then reloads', async () => {
@@ -87,6 +89,8 @@ describe('roster.organization', () => {
       expect(call?.path).toBe('/organizations/acme/members')
       expect(call?.body).toEqual({ user: 'linus@example.com' })
       expect(rosterCalls('GET', '/organizations/{organization}/members')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
 
     it('shows the field error of a 422 on add member', async () => {
@@ -98,6 +102,8 @@ describe('roster.organization', () => {
       await settle()
 
       expect(wrapper.text()).toContain('No such user.')
+
+      await expectAccessible(wrapper)
     })
 
     it('approves a pending member', async () => {
@@ -112,6 +118,8 @@ describe('roster.organization', () => {
 
       expect(rosterCalls('POST', '/users/{user}/approve')[0]?.path).toBe('/users/8/approve')
       expect(rosterCalls('GET', '/organizations/{organization}/members')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
 
     it('transfers the ownership to a member, then reloads', async () => {
@@ -125,6 +133,8 @@ describe('roster.organization', () => {
       expect(call?.path).toBe('/organizations/acme/transfer')
       expect(call?.body).toEqual({ user: '9' })
       expect(rosterCalls('GET', '/organizations/{organization}')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
 
     it('removes a member, then reloads', async () => {
@@ -138,6 +148,8 @@ describe('roster.organization', () => {
       expect(call?.path).toBe('/organizations/acme/members/9')
       expect(call?.body).toBeUndefined()
       expect(rosterCalls('GET', '/organizations/{organization}/members')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
 
     it('shows the no-access notice when an action answers 403', async () => {
@@ -149,6 +161,8 @@ describe('roster.organization', () => {
 
       expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="roster-members-table"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -163,6 +177,8 @@ describe('roster.organization', () => {
       expect(useRouter().currentRoute.value.query).toEqual({ tab: 'teams' })
       expect(rosterCalls('GET', '/organizations/{organization}/teams')[0]?.path).toBe('/organizations/acme/teams')
       expect(tableRow(wrapper, 'roster-team-row-ops').find('a').attributes('href')).toBe('/roster/organizations/acme/teams/ops')
+
+      await expectAccessible(wrapper)
     })
 
     it('creates a team, then reloads', async () => {
@@ -177,6 +193,8 @@ describe('roster.organization', () => {
       expect(call?.path).toBe('/organizations/acme/teams')
       expect(call?.body).toEqual({ name: 'Sales', slug: null })
       expect(rosterCalls('GET', '/organizations/{organization}/teams').length).toBeGreaterThanOrEqual(2)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -190,6 +208,8 @@ describe('roster.organization', () => {
       expect(tableRow(wrapper, `roster-invitation-row-${invitation.id}`).text()).toContain('new@example.com')
       expect(wrapper.find(`[data-testid="roster-invitation-revoke-${invitation.id}"]`).exists()).toBe(true)
       expect(wrapper.find(`[data-testid="roster-invitation-revoke-${acceptedInvitation.id}"]`).exists()).toBe(false)
+
+      await expectAccessible(wrapper)
     })
 
     it('invites an email to the chosen teams, then reloads', async () => {
@@ -205,6 +225,8 @@ describe('roster.organization', () => {
       expect(call?.path).toBe('/organizations/acme/invitations')
       expect(call?.body).toEqual({ email: 'new@example.com', teams: ['ops'] })
       expect(rosterCalls('GET', '/organizations/{organization}/invitations')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
 
     it('revokes a pending invitation, then reloads', async () => {
@@ -217,6 +239,8 @@ describe('roster.organization', () => {
       const [call] = rosterCalls('DELETE', '/organizations/{organization}/invitations/{invitation}')
       expect(call?.path).toBe(`/organizations/acme/invitations/${invitation.id}`)
       expect(rosterCalls('GET', '/organizations/{organization}/invitations')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -244,6 +268,8 @@ describe('roster.organization', () => {
         status_reason: 'Closed'
       })
       expect(rosterCalls('GET', '/organizations/{organization}')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
 
     it('follows a changed slug to the organization\'s new page', async () => {
@@ -255,6 +281,8 @@ describe('roster.organization', () => {
       await settle()
 
       await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe('/roster/organizations/acme-inc?tab=settings'))
+
+      await expectAccessible(wrapper)
     })
 
     it('shows the field errors of a 422 on update', async () => {
@@ -265,6 +293,8 @@ describe('roster.organization', () => {
       await settle()
 
       expect(wrapper.text()).toContain('The slug is taken.')
+
+      await expectAccessible(wrapper)
     })
 
     it('links an external record by source, then reloads', async () => {
@@ -280,6 +310,8 @@ describe('roster.organization', () => {
       expect(call?.path).toBe('/organizations/acme/links/erp')
       expect(call?.body).toEqual({ source: 'erp', external_id: 'E-9', account_number: null })
       expect(rosterCalls('GET', '/organizations/{organization}')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
 
     it('unlinks an external record, then reloads', async () => {
@@ -291,6 +323,8 @@ describe('roster.organization', () => {
 
       expect(rosterCalls('DELETE', '/organizations/{organization}/links/{source}')[0]?.path).toBe('/organizations/acme/links/crm')
       expect(rosterCalls('GET', '/organizations/{organization}')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
 
     it('deletes only after a confirmation, then offers restore', async () => {
@@ -319,6 +353,8 @@ describe('roster.organization', () => {
 
       expect(rosterCalls('POST', '/organizations/{organization}/restore')[0]?.path).toBe('/organizations/acme/restore')
       expect(wrapper.find('[data-testid="roster-organization-deleted"]').exists()).toBe(false)
+
+      await expectAccessible(wrapper)
     })
 
     it('purges a deleted organization only after a confirmation, then shows the deleted tab', async () => {
@@ -344,6 +380,8 @@ describe('roster.organization', () => {
 
       expect(rosterCalls('DELETE', '/organizations/{organization}/purge')[0]?.path).toBe('/organizations/acme/purge')
       await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe('/roster/organizations?trashed=only'))
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -354,6 +392,8 @@ describe('roster.organization', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-organization-tabs"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the not-found state on a 404', async () => {
@@ -363,5 +403,7 @@ describe('roster.organization', () => {
 
     expect(wrapper.find('[data-testid="roster-not-found"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-organization-tabs"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 })

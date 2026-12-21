@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/users/create.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis } from '@refactor-circus/atrium/testing'
 import { ada, mountRosterPage, resetRosterPages, rosterCalls, screensApi } from './support'
 import { clearAtriumData, mockAtriumApi, useRouter } from '@refactor-circus/atrium/testing'
@@ -46,6 +46,8 @@ describe('roster.user-create', () => {
     expect(api).toHaveBeenCalledWith('/screens/roster.user-create', { query: { record: undefined, tab: undefined } })
     expect(wrapper.find('[data-testid="roster-user-create-form"]').exists()).toBe(true)
     expect(selectValue(wrapper, 'roster-user-status')).toBe('active')
+
+    await expectAccessible(wrapper)
   })
 
   it('creates the user through roster.users.store, leaving out a blank password, then opens its page', async () => {
@@ -70,6 +72,8 @@ describe('roster.user-create', () => {
     })
     // The page navigates after the answer; `settle()` may return first.
     await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/roster/users/7'))
+
+    await expectAccessible(wrapper)
   })
 
   it('sends a typed password', async () => {
@@ -82,6 +86,8 @@ describe('roster.user-create', () => {
     await settle()
 
     expect(rosterCalls('POST', '/users')[0]?.body).toMatchObject({ password: 'correct horse', status: 'active' })
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field errors of a 422 and stays on the form', async () => {
@@ -97,6 +103,8 @@ describe('roster.user-create', () => {
     expect(wrapper.text()).toContain('The email has already been taken.')
     expect(wrapper.text()).toContain('The avatar url must be a valid URL.')
     expect(useRouter().currentRoute.value.path).toBe('/roster/users/create')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access notice on a 403', async () => {
@@ -108,5 +116,7 @@ describe('roster.user-create', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

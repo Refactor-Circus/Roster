@@ -1,7 +1,7 @@
 import { tableRow } from '@refactor-circus/atrium/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/organizations/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis } from '@refactor-circus/atrium/testing'
 import { confirmWith, mountRosterPage, page, resetRosterPages, rosterCalls, screensApi } from '../users/support'
 import { acmeDetail, umbrella } from './support'
@@ -48,6 +48,8 @@ describe('roster.organizations', () => {
     expect(wrapper.find('[data-testid="roster-organization-row-umbrella"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-organizations-tab-active"]').attributes('aria-current')).toBe('page')
     expect(wrapper.find('[data-testid="roster-organization-restore-acme"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the deleted organizations on the deleted tab, through trashed=only', async () => {
@@ -62,6 +64,8 @@ describe('roster.organizations', () => {
     expect(wrapper.find('[data-testid="roster-organizations-tab-deleted"]').attributes('aria-current')).toBe('page')
     expect(tableRow(wrapper, 'roster-organization-row-umbrella').find('a').exists()).toBe(false)
     expect(wrapper.find('[data-testid="roster-organization-restore-umbrella"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('sends the search and external-record filters as the endpoint\'s query', async () => {
@@ -82,6 +86,8 @@ describe('roster.organizations', () => {
     await settle()
 
     expect(rosterCalls('GET', '/organizations').at(-1)?.query).toEqual({})
+
+    await expectAccessible(wrapper)
   })
 
   it('restores a deleted organization from the deleted tab, then reloads', async () => {
@@ -95,6 +101,8 @@ describe('roster.organizations', () => {
     expect(call?.path).toBe('/organizations/umbrella/restore')
     expect(call?.body).toBeUndefined()
     expect(rosterCalls('GET', '/organizations')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('purges a deleted organization only after a confirmation, and says it is queued', async () => {
@@ -118,6 +126,8 @@ describe('roster.organizations', () => {
     expect(rosterCalls('DELETE', '/organizations/{organization}/purge')[0]?.path).toBe('/organizations/umbrella/purge')
     expect(wrapper.find('[data-testid="roster-organizations-notice"]').text()).toContain('Purge queued.')
     expect(rosterCalls('GET', '/organizations')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('links to the create page', async () => {
@@ -127,6 +137,8 @@ describe('roster.organizations', () => {
 
     expect(wrapper.find('[data-testid="roster-organizations-new"]').attributes('href')).toBe('/roster/organizations/create')
     expect(wrapper.find('[data-testid="roster-organizations-empty"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access state on a 403', async () => {
@@ -136,6 +148,8 @@ describe('roster.organizations', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-organizations-table"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access notice when restore answers 403', async () => {
@@ -147,5 +161,7 @@ describe('roster.organizations', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-organizations-table"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

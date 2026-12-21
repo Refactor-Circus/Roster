@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/invitations/[token].vue'
 import { screens } from '../../src/atrium'
+import { expectAccessible } from '@refactor-circus/atrium/testing'
 import { settle, withSetup } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { rosterCalls } from '../users/support'
@@ -96,6 +97,8 @@ describe('roster.invitation', () => {
     expect(wrapper.find('[data-testid="roster-invitation-organization"]').text()).toBe('Acme')
     expect(wrapper.find('[data-testid="roster-invitation-teams"]').text()).toBe('Ops, Sales')
     expect(wrapper.find('[data-testid="roster-invitation-expires"]').text()).not.toBe('')
+
+    await expectAccessible(wrapper)
   })
 
   it('does not call onUnauthorized() when the lookup answers 401', async () => {
@@ -106,6 +109,8 @@ describe('roster.invitation', () => {
     expect(rosterCalls('GET', '/invitations/{token}')).toHaveLength(1)
     expect(onUnauthorized).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="roster-invitation-details"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows one generic not-available state for any 404', async () => {
@@ -118,6 +123,8 @@ describe('roster.invitation', () => {
     expect(state.text()).toContain('This invitation is not available.')
     expect(state.text()).not.toContain('Invitation expired.')
     expect(wrapper.find('[data-testid="roster-invitation-details"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows a too-many-attempts state for a 429', async () => {
@@ -127,6 +134,8 @@ describe('roster.invitation', () => {
 
     expect(wrapper.find('[data-testid="roster-invitation-throttled"]').text()).toContain('Too many attempts.')
     expect(wrapper.find('[data-testid="roster-invitation-unavailable"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('accepts as the signed-in visitor', async () => {
@@ -144,6 +153,8 @@ describe('roster.invitation', () => {
     expect(call?.body).toEqual({ token: TOKEN })
     expect(onUnauthorized).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="roster-invitation-accepted"]').text()).toContain('Acme')
+
+    await expectAccessible(wrapper)
   })
 
   it('declines as the signed-in visitor', async () => {
@@ -160,6 +171,8 @@ describe('roster.invitation', () => {
     expect(call?.path).toBe(`/invitations/${TOKEN}/decline`)
     expect(call?.body).toEqual({ token: TOKEN })
     expect(wrapper.find('[data-testid="roster-invitation-declined"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it.each(['accept', 'decline'] as const)('calls onUnauthorized() first when a signed-out visitor chooses %s', async (verb) => {
@@ -200,5 +213,7 @@ describe('roster.invitation', () => {
     expect(document.title).not.toContain(TOKEN)
     expect(stored.join('\n')).not.toContain(TOKEN)
     expect(logged.join('\n')).not.toContain(TOKEN)
+
+    await expectAccessible(wrapper)
   })
 })

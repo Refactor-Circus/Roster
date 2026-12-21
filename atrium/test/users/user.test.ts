@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/users/[user].vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { clearAtriumData, mockAtriumApi, mockNavigateTo, useRouter } from '@refactor-circus/atrium/testing'
 import {
@@ -75,6 +75,8 @@ describe('roster.user', () => {
     expect(wrapper.find('[data-testid="roster-user-status-badge"]').text()).toBe('Active')
     expect(wrapper.find('[data-testid="roster-membership-acme"]').text()).toContain('Current')
     expect(wrapper.find('[data-testid="roster-user-roles"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('updates the account through users.update, leaving out a blank password, then reloads', async () => {
@@ -89,6 +91,8 @@ describe('roster.user', () => {
     expect(call?.path).toBe('/users/7')
     expect(call?.body).toEqual({ name: 'Ada Lovelace', email: 'ada@lovelace.dev' })
     expect(rosterCalls('GET', '/users/{user}')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field errors of a 422 on the account', async () => {
@@ -101,6 +105,8 @@ describe('roster.user', () => {
 
     expect(rosterCalls('PATCH', '/users/{user}')[0]?.body).toEqual({ name: 'Ada Lovelace', email: 'ada@example.com', password: 'short' })
     expect(wrapper.text()).toContain('The password must be at least 8 characters.')
+
+    await expectAccessible(wrapper)
   })
 
   it('updates the profile through users.profile.update, then reloads', async () => {
@@ -115,6 +121,8 @@ describe('roster.user', () => {
     expect(call?.path).toBe('/users/7/profile')
     expect(call?.body).toEqual({ display_name: 'Ada L.', avatar_url: null, timezone: 'Europe/London', locale: 'en', bio: 'Wrote the first program.' })
     expect(rosterCalls('GET', '/users/{user}')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('approves a pending user', async () => {
@@ -128,6 +136,8 @@ describe('roster.user', () => {
     expect(call?.path).toBe('/users/8/approve')
     expect(call?.body).toBeUndefined()
     expect(rosterCalls('GET', '/users/{user}')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('rejects a pending user with a reason', async () => {
@@ -141,6 +151,8 @@ describe('roster.user', () => {
     const [call] = rosterCalls('POST', '/users/{user}/reject')
     expect(call?.path).toBe('/users/8/reject')
     expect(call?.body).toEqual({ reason: 'Unknown applicant' })
+
+    await expectAccessible(wrapper)
   })
 
   it('offers no approval to an active user', async () => {
@@ -149,6 +161,8 @@ describe('roster.user', () => {
     const wrapper = await mountUser()
 
     expect(wrapper.find('[data-testid="roster-user-approval"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('lines the status fields up on their labels, the button with the inputs', async () => {
@@ -160,6 +174,8 @@ describe('roster.user', () => {
     // and the label-less button drops by the label row.
     expect(wrapper.find('[data-testid="roster-user-status-form"]').classes()).toContain('items-start')
     expect(wrapper.find('[data-testid="roster-user-change-status"]').classes()).toContain('mt-field-label')
+
+    await expectAccessible(wrapper)
   })
 
   it('suspends the user with a reason, through users.suspend', async () => {
@@ -175,6 +191,8 @@ describe('roster.user', () => {
     expect(call?.path).toBe('/users/7/suspend')
     expect(call?.body).toEqual({ reason: 'Chargeback' })
     expect(rosterCalls('GET', '/users/{user}')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('deactivates the user with a reason, through users.deactivate', async () => {
@@ -189,6 +207,8 @@ describe('roster.user', () => {
     const [call] = rosterCalls('POST', '/users/{user}/deactivate')
     expect(call?.path).toBe('/users/7/deactivate')
     expect(call?.body).toEqual({ reason: 'Left the company' })
+
+    await expectAccessible(wrapper)
   })
 
   it('reactivates a suspended user through users.reactivate, with no body', async () => {
@@ -209,6 +229,8 @@ describe('roster.user', () => {
     const [call] = rosterCalls('POST', '/users/{user}/reactivate')
     expect(call?.path).toBe('/users/7/reactivate')
     expect(call?.body).toBeUndefined()
+
+    await expectAccessible(wrapper)
   })
 
   it('switches the user\'s context through users.context.update', async () => {
@@ -234,6 +256,8 @@ describe('roster.user', () => {
     await settle()
 
     expect(rosterCalls('PUT', '/users/{user}/context').at(-1)?.body).toEqual({ organization: 'acme', team: null })
+
+    await expectAccessible(wrapper)
   })
 
   it('runs the domain join and says how many organizations it joined', async () => {
@@ -248,6 +272,8 @@ describe('roster.user', () => {
     expect(call?.body).toBeUndefined()
     expect(wrapper.find('[data-testid="roster-user-notice"]').text()).toContain('1')
     expect(rosterCalls('GET', '/organizations')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('impersonates the user with a reason, then follows the one-time link', async () => {
@@ -262,6 +288,8 @@ describe('roster.user', () => {
     expect(call?.path).toBe('/users/7/impersonate')
     expect(call?.body).toEqual({ reason: 'Ticket 42' })
     expect(navigate).toHaveBeenCalledWith('https://app.test/roster/impersonate/abc', { external: true })
+
+    await expectAccessible(wrapper)
   })
 
   it.each([
@@ -309,6 +337,8 @@ describe('roster.user', () => {
     expect(restore?.body).toBeUndefined()
     expect(rosterCalls('GET', '/users/{user}')).toHaveLength(2)
     expect(wrapper.find('[data-testid="roster-user-deleted"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('purges a deleted user after a confirmation, then shows the deleted users', async () => {
@@ -325,6 +355,8 @@ describe('roster.user', () => {
     expect(call?.path).toBe('/users/7/purge')
     expect(call?.body).toBeUndefined()
     await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe('/roster/users?trashed=only'))
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access notice when an action answers 403', async () => {
@@ -337,6 +369,8 @@ describe('roster.user', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-user-account-form"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access state on a 403', async () => {
@@ -346,6 +380,8 @@ describe('roster.user', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-user-account-form"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows a not-found state on a 404', async () => {
@@ -355,5 +391,7 @@ describe('roster.user', () => {
 
     expect(wrapper.find('[data-testid="roster-not-found"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="roster-user-account-form"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 })
