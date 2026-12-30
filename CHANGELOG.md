@@ -2,22 +2,9 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Roster/compare/v4.0.0...HEAD)
 
-To be released as v4.0.0, a major release.
-
-### Breaking
-
-- Require `refactor-circus/keystone` `^4.0` and `refactor-circus/impex` `^4.0` (and `refactor-circus/cortex` `^4.0` in `require-dev`). `dev-main` is now aliased to `4.0.x-dev`.
-- Require `refactor-circus/keen` `^4.0`. Roster serves its own history: `Keen::historyRoutes('roster')` in its API group and `Keen::historyTools('roster')` in `RosterServer::createContext()`, behind the new strict `roster.keen.history.routes` / `roster.keen.history.mcp` flags (both on by default). Cortex 4 reads the tools `RosterServer`'s context serves, so it offers `roster__list-roster-history-tool` while the flag is on. See [UPGRADE.md](UPGRADE.md).
-- The user model's password column is redacted with `redactFor()` for that model only, replacing the removed global `AuditHooks::redact()`.
-
 ### Changed
 
-- The test suite refuses stray HTTP requests (`Http::preventStrayRequests()`).
-- Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
-
-### Fixed
-
-- Composer no longer ignores `PKSA-4hy6-m98j-dz9f`, `PKSA-8qx3-n5y5-vvnd`, `PKSA-88pq-9bwm-q4nh`: Packagist has corrected those advisories' version ranges, so the ignore entries are no longer needed.
+- Development no longer uses Ringside, Ring Master or the shared `refactor-circus/standards` package: they are gone from `require-dev`, the Composer repositories and plugins, CI, `.gitignore` and the agent hooks, along with `ring-master.yml`. `AGENTS.md` keeps the workflow rules and points only at this package's own standards in `docs/agent/`.
 
 ## [v4.0.0](https://github.com/Refactor-Circus/Roster/compare/v3.0.2...v4.0.0) - 2026-12-21
 

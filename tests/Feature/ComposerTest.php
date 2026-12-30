@@ -120,6 +120,5 @@ it('has no browser test tooling', function (): void {
         ->and((string) file_get_contents($root.'/phpunit.xml.dist'))->not->toContain('tests/Browser')
         ->and(is_file($root.'/package.json'))->toBeFalse()
         ->and(is_file($root.'/package-lock.json'))->toBeFalse()
-        ->and(is_file($root.'/.github/workflows/browser-tests.yml'))->toBeFalse()
-        ->and((string) file_get_contents($root.'/ring-master.yml'))->not->toContain('browser_test');
+        ->and(is_file($root.'/.github/workflows/browser-tests.yml'))->toBeFalse();
 });

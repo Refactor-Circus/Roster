@@ -8,7 +8,6 @@ tags:
   - policies
   - roster
 kind: architectural
-overrides: refactor-circus/standards
 reviewed_hash: 051a33575df9
 ---
 # Authorization
