@@ -10,8 +10,10 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Roster\Domains\Impersonation\Data\EnterImpersonationData;
 use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationEnteredActionEvent;
 use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationEnteringActionEvent;
+use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationEnteringFailedActionEvent;
 use RefactorCircus\Roster\Domains\Impersonation\Models\ImpersonationModel;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class EnterImpersonationAction
 {
@@ -41,11 +43,17 @@ final class EnterImpersonationAction
 
         ImpersonationEnteringActionEvent::dispatch($impersonation);
 
-        DB::transaction(fn () => $impersonation->update([
-            'token_hash' => null,
-            'started_at' => now(),
-            'expires_at' => now()->addMinutes((int) config('roster.impersonation.ttl_minutes', 30)),
-        ]));
+        try {
+            DB::transaction(fn () => $impersonation->update([
+                'token_hash' => null,
+                'started_at' => now(),
+                'expires_at' => now()->addMinutes((int) config('roster.impersonation.ttl_minutes', 30)),
+            ]));
+        } catch (Throwable $exception) {
+            ImpersonationEnteringFailedActionEvent::dispatch($exception, $impersonation);
+
+            throw $exception;
+        }
 
         ImpersonationEnteredActionEvent::dispatch($impersonation);
 

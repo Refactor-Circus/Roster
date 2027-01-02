@@ -15,11 +15,13 @@ use RefactorCircus\Roster\Domains\Impersonation\Data\StartedImpersonation;
 use RefactorCircus\Roster\Domains\Impersonation\Data\StartImpersonationData;
 use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationStartedActionEvent;
 use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationStartingActionEvent;
+use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationStartingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Impersonation\Models\ImpersonationModel;
 use RefactorCircus\Roster\Domains\Impersonation\Services\ImpersonationContext;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Support\Concerns\ResolvesScopes;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class StartImpersonationAction
 {
@@ -47,17 +49,23 @@ final class StartImpersonationAction
 
         ImpersonationStartingActionEvent::dispatch($user, $data);
 
-        $token = Str::random(48);
-        $linkExpires = now()->addMinutes((int) config('roster.impersonation.link_minutes', 5));
+        try {
+            $token = Str::random(48);
+            $linkExpires = now()->addMinutes((int) config('roster.impersonation.link_minutes', 5));
 
-        $impersonation = DB::transaction(fn (): ImpersonationModel => ImpersonationModel::query()->create([
-            'impersonator_id' => $actor->getKey(),
-            'user_id' => $user->getKey(),
-            'organization_id' => $organization?->getKey(),
-            'reason' => $data->reason,
-            'token_hash' => hash('sha256', $token),
-            'link_expires_at' => $linkExpires,
-        ]));
+            $impersonation = DB::transaction(fn (): ImpersonationModel => ImpersonationModel::query()->create([
+                'impersonator_id' => $actor->getKey(),
+                'user_id' => $user->getKey(),
+                'organization_id' => $organization?->getKey(),
+                'reason' => $data->reason,
+                'token_hash' => hash('sha256', $token),
+                'link_expires_at' => $linkExpires,
+            ]));
+        } catch (Throwable $exception) {
+            ImpersonationStartingFailedActionEvent::dispatch($exception, $user, $data);
+
+            throw $exception;
+        }
 
         ImpersonationStartedActionEvent::dispatch($impersonation);
 

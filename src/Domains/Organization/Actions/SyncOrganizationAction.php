@@ -15,9 +15,11 @@ use RefactorCircus\Roster\Domains\Organization\Data\UpdateOrganizationData;
 use RefactorCircus\Roster\Domains\Organization\Enums\MembershipSource;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationSyncedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationSyncingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationSyncingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationLinkModel;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class SyncOrganizationAction
 {
@@ -54,40 +56,46 @@ final class SyncOrganizationAction
 
         OrganizationSyncingActionEvent::dispatch($data);
 
-        $result = DB::transaction(function () use ($data, $source, $externalId, $fresh, $link, $touch): OrganizationSyncResult {
-            if ($link instanceof Missing) {
-                $link = $this->link($source, $externalId);
-            }
+        try {
+            $result = DB::transaction(function () use ($data, $source, $externalId, $fresh, $link, $touch): OrganizationSyncResult {
+                if ($link instanceof Missing) {
+                    $link = $this->link($source, $externalId);
+                }
 
-            $organization = $link !== null ? $link->organization : $this->existing($data);
+                $organization = $link !== null ? $link->organization : $this->existing($data);
 
-            [$organization, $outcome] = $organization === null
-                ? [$this->create($data), OrganizationSyncResult::CREATED]
-                : [$organization, $this->update($organization, $data) ? OrganizationSyncResult::UPDATED : OrganizationSyncResult::UNCHANGED];
+                [$organization, $outcome] = $organization === null
+                    ? [$this->create($data), OrganizationSyncResult::CREATED]
+                    : [$organization, $this->update($organization, $data) ? OrganizationSyncResult::UPDATED : OrganizationSyncResult::UNCHANGED];
 
-            $link ??= new OrganizationLinkModel(['organization_id' => $organization->getKey(), 'source' => $source, 'external_id' => $externalId]);
+                $link ??= new OrganizationLinkModel(['organization_id' => $organization->getKey(), 'source' => $source, 'external_id' => $externalId]);
 
-            if (! $data->accountNumber instanceof Missing) {
-                $link->account_number = $data->accountNumber;
-            }
+                if (! $data->accountNumber instanceof Missing) {
+                    $link->account_number = $data->accountNumber;
+                }
 
-            if ($outcome === OrganizationSyncResult::UNCHANGED && (! $link->exists || $link->isDirty('account_number'))) {
-                $outcome = OrganizationSyncResult::UPDATED;
-            }
+                if ($outcome === OrganizationSyncResult::UNCHANGED && (! $link->exists || $link->isDirty('account_number'))) {
+                    $outcome = OrganizationSyncResult::UPDATED;
+                }
 
-            $link->synced_at = now();
+                $link->synced_at = now();
 
-            // Unchanged means the link exists and only its stamp moves.
-            if ($touch || $outcome !== OrganizationSyncResult::UNCHANGED) {
-                $link->save();
-            }
+                // Unchanged means the link exists and only its stamp moves.
+                if ($touch || $outcome !== OrganizationSyncResult::UNCHANGED) {
+                    $link->save();
+                }
 
-            if ($fresh) {
-                $organization->refresh()->load(['domains', 'links'])->loadCount(['memberships', 'teams']);
-            }
+                if ($fresh) {
+                    $organization->refresh()->load(['domains', 'links'])->loadCount(['memberships', 'teams']);
+                }
 
-            return new OrganizationSyncResult($organization, $link, $outcome);
-        });
+                return new OrganizationSyncResult($organization, $link, $outcome);
+            });
+        } catch (Throwable $exception) {
+            OrganizationSyncingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         OrganizationSyncedActionEvent::dispatch($result->organization, $source, $externalId, $result->link->account_number, $result->outcome);
 

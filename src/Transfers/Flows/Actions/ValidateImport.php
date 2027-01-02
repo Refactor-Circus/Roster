@@ -10,11 +10,13 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Roster\Domains\Transfer\Enums\TransferStatus;
 use RefactorCircus\Roster\Domains\Transfer\Events\ImportValidatedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Events\ImportValidatingActionEvent;
+use RefactorCircus\Roster\Domains\Transfer\Events\ImportValidatingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Models\TransferModel;
 use RefactorCircus\Roster\Domains\Transfer\Models\TransferRowModel;
 use RefactorCircus\Roster\Domains\Transfer\Services\Planners\Planner;
 use RefactorCircus\Roster\Domains\Transfer\Services\Transfers;
 use RefactorCircus\Roster\Domains\Transfer\Support\Csv\Reader;
+use Throwable;
 
 /**
  * Check the file and plan every row. Changes nothing but the report.
@@ -29,60 +31,66 @@ final class ValidateImport
         $model = TransferModel::query()->findOrFail($transfer);
         ImportValidatingActionEvent::dispatch($model);
 
-        $transfers = app(Transfers::class);
-        $reader = new Reader($transfers->disk(), (string) $model->input_path, $model->type->columns());
-
         try {
-            $count = $reader->validate();
-        } catch (ValidationException $exception) {
-            DB::transaction(fn (): bool => $model->update([
-                'status' => TransferStatus::Failed,
-                'finished_at' => now(),
-                'report' => ['error' => (string) collect($exception->errors())->flatten()->first(), 'summary' => []],
-            ]));
+            $transfers = app(Transfers::class);
+            $reader = new Reader($transfers->disk(), (string) $model->input_path, $model->type->columns());
 
-            ImportValidatedActionEvent::dispatch($model);
+            try {
+                $count = $reader->validate();
+            } catch (ValidationException $exception) {
+                DB::transaction(fn (): bool => $model->update([
+                    'status' => TransferStatus::Failed,
+                    'finished_at' => now(),
+                    'report' => ['error' => (string) collect($exception->errors())->flatten()->first(), 'summary' => []],
+                ]));
 
-            return ['valid' => false];
-        }
+                ImportValidatedActionEvent::dispatch($model);
 
-        $planner = $transfers->planner($model);
-        $requester = $model->requester;
-        $actor = $requester instanceof Model ? $requester : null;
-        $expires = now()->addHours((int) config('roster.transfers.confirm_within_hours', 24));
-
-        // Each batch of planned rows commits on its own, so a large file never
-        // holds one long write lock while it is planned. The transfer only
-        // becomes confirmable with the final report, and a rerun starts over
-        // from an empty set, so a half-written plan is never acted on.
-        DB::transaction(fn (): mixed => $model->lines()->delete());
-
-        $summary = [];
-        $rows = [];
-
-        // Rows are planned 500 at a time: the planner looks up what the
-        // batch needs in a few queries, then plans each row from that.
-        foreach ($reader->rows() as $row) {
-            $rows[] = $row;
-
-            if (count($rows) === 500) {
-                $summary = $this->plan($rows, $planner, $model, $actor, $summary);
-                $rows = [];
+                return ['valid' => false];
             }
+
+            $planner = $transfers->planner($model);
+            $requester = $model->requester;
+            $actor = $requester instanceof Model ? $requester : null;
+            $expires = now()->addHours((int) config('roster.transfers.confirm_within_hours', 24));
+
+            // Each batch of planned rows commits on its own, so a large file never
+            // holds one long write lock while it is planned. The transfer only
+            // becomes confirmable with the final report, and a rerun starts over
+            // from an empty set, so a half-written plan is never acted on.
+            DB::transaction(fn (): mixed => $model->lines()->delete());
+
+            $summary = [];
+            $rows = [];
+
+            // Rows are planned 500 at a time: the planner looks up what the
+            // batch needs in a few queries, then plans each row from that.
+            foreach ($reader->rows() as $row) {
+                $rows[] = $row;
+
+                if (count($rows) === 500) {
+                    $summary = $this->plan($rows, $planner, $model, $actor, $summary);
+                    $rows = [];
+                }
+            }
+
+            if ($rows !== []) {
+                $summary = $this->plan($rows, $planner, $model, $actor, $summary);
+            }
+
+            ksort($summary);
+
+            DB::transaction(fn (): bool => $model->update([
+                'status' => TransferStatus::AwaitingConfirmation,
+                'row_count' => $count,
+                'expires_at' => $expires,
+                'report' => ['summary' => $summary],
+            ]));
+        } catch (Throwable $exception) {
+            ImportValidatingFailedActionEvent::dispatch($exception, $model);
+
+            throw $exception;
         }
-
-        if ($rows !== []) {
-            $summary = $this->plan($rows, $planner, $model, $actor, $summary);
-        }
-
-        ksort($summary);
-
-        DB::transaction(fn (): bool => $model->update([
-            'status' => TransferStatus::AwaitingConfirmation,
-            'row_count' => $count,
-            'expires_at' => $expires,
-            'report' => ['summary' => $summary],
-        ]));
 
         ImportValidatedActionEvent::dispatch($model);
 

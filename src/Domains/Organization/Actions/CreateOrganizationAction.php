@@ -13,10 +13,12 @@ use RefactorCircus\Roster\Domains\Organization\Data\CreateOrganizationData;
 use RefactorCircus\Roster\Domains\Organization\Enums\MembershipSource;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationCreatedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationCreatingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationCreatingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Support\Slugs;
 use RefactorCircus\Roster\Support\Statuses;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class CreateOrganizationAction
 {
@@ -38,40 +40,46 @@ final class CreateOrganizationAction
     {
         OrganizationCreatingActionEvent::dispatch($data);
 
-        if ($owner === null && $data->owner !== null) {
-            $owner = $this->users->findOrFail($data->owner);
-        }
-
-        if ($owner === null && $personal) {
-            throw ValidationException::withMessages(['owner' => __('roster::roster.personal_needs_owner')]);
-        }
-
-        $organization = DB::transaction(function () use ($data, $owner, $personal): OrganizationModel {
-            $name = $data->name;
-            $slug = $data->slug !== null && $data->slug !== ''
-                ? $data->slug
-                : Slugs::unique($name, OrganizationModel::query());
-
-            $organization = OrganizationModel::query()->create([
-                'name' => $name,
-                'slug' => $slug,
-                'owner_id' => $owner?->getKey(),
-                'personal' => $personal,
-                'auto_join' => $data->autoJoin,
-                'provisioned_status' => ($data->provisionedStatus ?? Statuses::users()::active())->value,
-                'status' => $data->status ?? Statuses::organizations()::default(),
-                'status_reason' => $data->statusReason,
-                'status_changed_at' => $data->status !== null ? now() : null,
-            ]);
-
-            $this->syncDomains($organization, $data->domains);
-
-            if ($owner !== null) {
-                $this->join($organization, $owner, $personal ? MembershipSource::Personal : MembershipSource::Direct);
+        try {
+            if ($owner === null && $data->owner !== null) {
+                $owner = $this->users->findOrFail($data->owner);
             }
 
-            return $organization->load(['domains', 'links'])->loadCount(['memberships', 'teams']);
-        });
+            if ($owner === null && $personal) {
+                throw ValidationException::withMessages(['owner' => __('roster::roster.personal_needs_owner')]);
+            }
+
+            $organization = DB::transaction(function () use ($data, $owner, $personal): OrganizationModel {
+                $name = $data->name;
+                $slug = $data->slug !== null && $data->slug !== ''
+                    ? $data->slug
+                    : Slugs::unique($name, OrganizationModel::query());
+
+                $organization = OrganizationModel::query()->create([
+                    'name' => $name,
+                    'slug' => $slug,
+                    'owner_id' => $owner?->getKey(),
+                    'personal' => $personal,
+                    'auto_join' => $data->autoJoin,
+                    'provisioned_status' => ($data->provisionedStatus ?? Statuses::users()::active())->value,
+                    'status' => $data->status ?? Statuses::organizations()::default(),
+                    'status_reason' => $data->statusReason,
+                    'status_changed_at' => $data->status !== null ? now() : null,
+                ]);
+
+                $this->syncDomains($organization, $data->domains);
+
+                if ($owner !== null) {
+                    $this->join($organization, $owner, $personal ? MembershipSource::Personal : MembershipSource::Direct);
+                }
+
+                return $organization->load(['domains', 'links'])->loadCount(['memberships', 'teams']);
+            });
+        } catch (Throwable $exception) {
+            OrganizationCreatingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         OrganizationCreatedActionEvent::dispatch($organization);
 

@@ -12,8 +12,10 @@ use RefactorCircus\Roster\Domains\Organization\Concerns\ManagesMemberships;
 use RefactorCircus\Roster\Domains\Organization\Enums\MembershipSource;
 use RefactorCircus\Roster\Domains\Organization\Events\DomainJoinedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\DomainJoiningActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\DomainJoiningFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class JoinOrganizationsByDomainAction
 {
@@ -40,24 +42,30 @@ final class JoinOrganizationsByDomainAction
 
         DomainJoiningActionEvent::dispatch($user);
 
-        $domain = strtolower(substr($email, strrpos($email, '@') + 1));
+        try {
+            $domain = strtolower(substr($email, strrpos($email, '@') + 1));
 
-        $joined = DB::transaction(function () use ($user, $domain): Collection {
-            $organizations = OrganizationModel::query()
-                ->where('auto_join', true)
-                ->whereHas('domains', fn (Builder $query): Builder => $query->where('domain', $domain))
-                ->whereDoesntHave('memberships', fn (Builder $query): Builder => $query->where('user_id', $user->getKey()))
-                ->get();
+            $joined = DB::transaction(function () use ($user, $domain): Collection {
+                $organizations = OrganizationModel::query()
+                    ->where('auto_join', true)
+                    ->whereHas('domains', fn (Builder $query): Builder => $query->where('domain', $domain))
+                    ->whereDoesntHave('memberships', fn (Builder $query): Builder => $query->where('user_id', $user->getKey()))
+                    ->get();
 
-            foreach ($organizations as $organization) {
-                $this->join($organization, $user, MembershipSource::Domain);
-            }
+                foreach ($organizations as $organization) {
+                    $this->join($organization, $user, MembershipSource::Domain);
+                }
 
-            return $organizations;
-        });
+                return $organizations;
+            });
 
-        // Everything OrganizationResource reads, so the response costs no query per organization.
-        $joined->load(['owner', 'domains', 'links'])->loadCount(['memberships', 'teams']);
+            // Everything OrganizationResource reads, so the response costs no query per organization.
+            $joined->load(['owner', 'domains', 'links'])->loadCount(['memberships', 'teams']);
+        } catch (Throwable $exception) {
+            DomainJoiningFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         DomainJoinedActionEvent::dispatch($user, $joined->pluck('slug')->all());
 

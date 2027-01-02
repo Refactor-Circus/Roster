@@ -7,10 +7,12 @@ namespace RefactorCircus\Roster\Domains\Invitation\Actions;
 use RefactorCircus\Roster\Domains\Invitation\Data\LookUpInvitationData;
 use RefactorCircus\Roster\Domains\Invitation\Events\InvitationLookedUpActionEvent;
 use RefactorCircus\Roster\Domains\Invitation\Events\InvitationLookingUpActionEvent;
+use RefactorCircus\Roster\Domains\Invitation\Events\InvitationLookingUpFailedActionEvent;
 use RefactorCircus\Roster\Domains\Invitation\Exceptions\InvalidInvitationException;
 use RefactorCircus\Roster\Domains\Invitation\Models\InvitationModel;
 use RefactorCircus\Roster\Domains\Invitation\Services\InvitationTokens;
 use RefactorCircus\Roster\Domains\Team\Models\TeamModel;
+use Throwable;
 
 final class LookUpInvitationAction
 {
@@ -30,18 +32,24 @@ final class LookUpInvitationAction
     {
         InvitationLookingUpActionEvent::dispatch();
 
-        $invitation = InvitationModel::query()
-            ->where('token_hash', InvitationTokens::hash($data->token))
-            ->pending()
-            ->whereHas('organization')
-            ->with('organization')
-            ->first() ?? throw InvalidInvitationException::forToken();
+        try {
+            $invitation = InvitationModel::query()
+                ->where('token_hash', InvitationTokens::hash($data->token))
+                ->pending()
+                ->whereHas('organization')
+                ->with('organization')
+                ->first() ?? throw InvalidInvitationException::forToken();
 
-        $invitation->setRelation('teamModels', TeamModel::query()
-            ->where('organization_id', $invitation->organization_id)
-            ->whereIn('id', (array) $invitation->teams)
-            ->orderBy('name')
-            ->get(['id', 'name']));
+            $invitation->setRelation('teamModels', TeamModel::query()
+                ->where('organization_id', $invitation->organization_id)
+                ->whereIn('id', (array) $invitation->teams)
+                ->orderBy('name')
+                ->get(['id', 'name']));
+        } catch (Throwable $exception) {
+            InvitationLookingUpFailedActionEvent::dispatch($exception);
+
+            throw $exception;
+        }
 
         InvitationLookedUpActionEvent::dispatch($invitation);
 

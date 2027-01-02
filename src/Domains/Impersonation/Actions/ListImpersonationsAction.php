@@ -8,9 +8,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use RefactorCircus\Roster\Domains\Impersonation\Data\ListImpersonationsData;
 use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationsListedActionEvent;
 use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationsListingActionEvent;
+use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationsListingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Impersonation\Models\ImpersonationModel;
 use RefactorCircus\Roster\Support\Concerns\ResolvesScopes;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class ListImpersonationsAction
 {
@@ -28,29 +30,35 @@ final class ListImpersonationsAction
     {
         ImpersonationsListingActionEvent::dispatch($filters);
 
-        $query = ImpersonationModel::query()->with(['user', 'impersonator', 'organization']);
+        try {
+            $query = ImpersonationModel::query()->with(['user', 'impersonator', 'organization']);
 
-        if ($filters->active) {
-            $query->active();
-        }
-
-        foreach (['user_id' => $filters->user, 'impersonator_id' => $filters->impersonator] as $column => $user) {
-            if ($user !== null) {
-                $query->where($column, $this->users->findOrFail($user)->getKey());
+            if ($filters->active) {
+                $query->active();
             }
+
+            foreach (['user_id' => $filters->user, 'impersonator_id' => $filters->impersonator] as $column => $user) {
+                if ($user !== null) {
+                    $query->where($column, $this->users->findOrFail($user)->getKey());
+                }
+            }
+
+            $organization = $this->organizationFrom($filters->organization);
+
+            if ($organization !== null) {
+                $query->where('organization_id', $organization->getKey());
+            }
+
+            if ($organizations !== null) {
+                $query->whereIn('organization_id', $organizations);
+            }
+
+            $impersonations = $query->latest()->latest('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            ImpersonationsListingFailedActionEvent::dispatch($exception, $filters);
+
+            throw $exception;
         }
-
-        $organization = $this->organizationFrom($filters->organization);
-
-        if ($organization !== null) {
-            $query->where('organization_id', $organization->getKey());
-        }
-
-        if ($organizations !== null) {
-            $query->whereIn('organization_id', $organizations);
-        }
-
-        $impersonations = $query->latest()->latest('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
         ImpersonationsListedActionEvent::dispatch($filters);
 

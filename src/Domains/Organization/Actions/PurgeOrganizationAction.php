@@ -8,9 +8,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationPurgedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationPurgingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationPurgingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Jobs\PurgeOrganizationJob;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Domains\User\Models\ProfileModel;
+use Throwable;
 
 final class PurgeOrganizationAction
 {
@@ -26,15 +28,21 @@ final class PurgeOrganizationAction
 
         OrganizationPurgingActionEvent::dispatch($organization);
 
-        DB::transaction(function () use ($organization): void {
-            // Not every host database enforces the nullOnDelete foreign keys
-            // (SQLite without foreign_keys), so clear context explicitly.
-            ProfileModel::query()
-                ->where('current_organization_id', $organization->getKey())
-                ->update(['current_organization_id' => null, 'current_team_id' => null]);
+        try {
+            DB::transaction(function () use ($organization): void {
+                // Not every host database enforces the nullOnDelete foreign keys
+                // (SQLite without foreign_keys), so clear context explicitly.
+                ProfileModel::query()
+                    ->where('current_organization_id', $organization->getKey())
+                    ->update(['current_organization_id' => null, 'current_team_id' => null]);
 
-            $organization->forceDelete();
-        });
+                $organization->forceDelete();
+            });
+        } catch (Throwable $exception) {
+            OrganizationPurgingFailedActionEvent::dispatch($exception, $organization);
+
+            throw $exception;
+        }
 
         OrganizationPurgedActionEvent::dispatch($organization);
     }

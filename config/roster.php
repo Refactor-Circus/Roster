@@ -2,11 +2,29 @@
 
 declare(strict_types=1);
 
+use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationStartedActionEvent;
+use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationStoppedActionEvent;
 use RefactorCircus\Roster\Domains\Impersonation\Models\ImpersonationModel;
 use RefactorCircus\Roster\Domains\Impersonation\Policies\ImpersonationPolicy;
+use RefactorCircus\Roster\Domains\Invitation\Events\InvitationAcceptedActionEvent;
+use RefactorCircus\Roster\Domains\Invitation\Events\InvitationCreatedActionEvent;
+use RefactorCircus\Roster\Domains\Invitation\Events\InvitationDeclinedActionEvent;
+use RefactorCircus\Roster\Domains\Invitation\Events\InvitationRevokedActionEvent;
 use RefactorCircus\Roster\Domains\Invitation\Models\InvitationModel;
 use RefactorCircus\Roster\Domains\Invitation\Policies\InvitationPolicy;
 use RefactorCircus\Roster\Domains\Organization\Enums\OrganizationStatus;
+use RefactorCircus\Roster\Domains\Organization\Events\ContextSwitchedActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\DomainJoinedActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\MemberAddedActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\MemberRemovedActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationCreatedActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationDeletedActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationLinkedActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationPurgedActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationRestoredActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationUnlinkedActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationUpdatedActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OwnershipTransferredActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\MembershipModel;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationDomainModel;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationLinkModel;
@@ -16,15 +34,34 @@ use RefactorCircus\Roster\Domains\Organization\Policies\OrganizationDomainPolicy
 use RefactorCircus\Roster\Domains\Organization\Policies\OrganizationLinkPolicy;
 use RefactorCircus\Roster\Domains\Organization\Policies\OrganizationPolicy;
 use RefactorCircus\Roster\Domains\Team\Enums\TeamStatus;
+use RefactorCircus\Roster\Domains\Team\Events\TeamCreatedActionEvent;
+use RefactorCircus\Roster\Domains\Team\Events\TeamDeletedActionEvent;
+use RefactorCircus\Roster\Domains\Team\Events\TeamMemberAddedActionEvent;
+use RefactorCircus\Roster\Domains\Team\Events\TeamMemberRemovedActionEvent;
+use RefactorCircus\Roster\Domains\Team\Events\TeamUpdatedActionEvent;
 use RefactorCircus\Roster\Domains\Team\Models\TeamMemberModel;
 use RefactorCircus\Roster\Domains\Team\Models\TeamModel;
 use RefactorCircus\Roster\Domains\Team\Policies\TeamMemberPolicy;
 use RefactorCircus\Roster\Domains\Team\Policies\TeamPolicy;
+use RefactorCircus\Roster\Domains\Transfer\Events\TransferCancelledActionEvent;
+use RefactorCircus\Roster\Domains\Transfer\Events\TransferConfirmedActionEvent;
+use RefactorCircus\Roster\Domains\Transfer\Events\TransferStartedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Models\TransferModel;
 use RefactorCircus\Roster\Domains\Transfer\Models\TransferRowModel;
 use RefactorCircus\Roster\Domains\Transfer\Policies\TransferPolicy;
 use RefactorCircus\Roster\Domains\Transfer\Policies\TransferRowPolicy;
 use RefactorCircus\Roster\Domains\User\Enums\UserStatus;
+use RefactorCircus\Roster\Domains\User\Events\ProfileUpdatedActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserApprovedActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserCreatedActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserDeactivatedActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserDeletedActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserPurgedActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserReactivatedActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserRejectedActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserRestoredActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserSuspendedActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserUpdatedActionEvent;
 use RefactorCircus\Roster\Domains\User\Models\ProfileModel;
 use RefactorCircus\Roster\Domains\User\Models\UserModel;
 use RefactorCircus\Roster\Domains\User\Policies\ProfilePolicy;
@@ -488,6 +525,9 @@ return [
     | organization and team. Reading it needs the global `roster.audit.view`
     | ability; keep an authentication middleware in `routes.middleware`.
     |
+    | With Laravel Pennant, `audit.enabled` is only the starting value of the
+    | `roster.keen` flag, which then decides, for everyone.
+    |
     */
 
     'audit' => [
@@ -498,6 +538,69 @@ return [
         'history' => [
             'routes' => filter_var(env('ROSTER_KEEN_HISTORY_ROUTES', true), FILTER_VALIDATE_BOOLEAN),
             'mcp' => filter_var(env('ROSTER_KEEN_HISTORY_MCP', true), FILTER_VALIDATE_BOOLEAN),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Spotlight
+    |--------------------------------------------------------------------------
+    |
+    | refactor-circus/spotlight, the suite's analytics, tracks these events
+    | for signed-in users when it is installed. Without it, nothing reads
+    | this section.
+    |
+    | enabled: On by default (ROSTER_SPOTLIGHT_ENABLED). With Laravel Pennant
+    |          this is only the starting value of `roster.spotlight`.
+    | events:  The events to track, by class, and the name of each in your
+    |          analytics. Each stores the keys of its models and its enums,
+    |          numbers and booleans, never text. Remove a line to stop
+    |          tracking it, or add any other event of Roster's, such as a
+    |          failed one (`...FailedActionEvent`). `spotlight.events` in
+    |          Spotlight's own config wins over this list.
+    |
+    */
+
+    'spotlight' => [
+        'enabled' => filter_var(env('ROSTER_SPOTLIGHT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'events' => [
+            ContextSwitchedActionEvent::class => 'Context Switched',
+            DomainJoinedActionEvent::class => 'Domain Joined',
+            ImpersonationStartedActionEvent::class => 'Impersonation Started',
+            ImpersonationStoppedActionEvent::class => 'Impersonation Stopped',
+            InvitationCreatedActionEvent::class => 'Invitation Created',
+            InvitationAcceptedActionEvent::class => 'Invitation Accepted',
+            InvitationDeclinedActionEvent::class => 'Invitation Declined',
+            InvitationRevokedActionEvent::class => 'Invitation Revoked',
+            OrganizationCreatedActionEvent::class => 'Organization Created',
+            OrganizationUpdatedActionEvent::class => 'Organization Updated',
+            OrganizationDeletedActionEvent::class => 'Organization Deleted',
+            OrganizationRestoredActionEvent::class => 'Organization Restored',
+            OrganizationPurgedActionEvent::class => 'Organization Purged',
+            OrganizationLinkedActionEvent::class => 'Organization Linked',
+            OrganizationUnlinkedActionEvent::class => 'Organization Unlinked',
+            MemberAddedActionEvent::class => 'Organization Member Added',
+            MemberRemovedActionEvent::class => 'Organization Member Removed',
+            OwnershipTransferredActionEvent::class => 'Ownership Transferred',
+            TeamCreatedActionEvent::class => 'Team Created',
+            TeamUpdatedActionEvent::class => 'Team Updated',
+            TeamDeletedActionEvent::class => 'Team Deleted',
+            TeamMemberAddedActionEvent::class => 'Team Member Added',
+            TeamMemberRemovedActionEvent::class => 'Team Member Removed',
+            TransferStartedActionEvent::class => 'Transfer Started',
+            TransferConfirmedActionEvent::class => 'Transfer Confirmed',
+            TransferCancelledActionEvent::class => 'Transfer Cancelled',
+            ProfileUpdatedActionEvent::class => 'Profile Updated',
+            UserCreatedActionEvent::class => 'User Created',
+            UserUpdatedActionEvent::class => 'User Updated',
+            UserApprovedActionEvent::class => 'User Approved',
+            UserRejectedActionEvent::class => 'User Rejected',
+            UserSuspendedActionEvent::class => 'User Suspended',
+            UserReactivatedActionEvent::class => 'User Reactivated',
+            UserDeactivatedActionEvent::class => 'User Deactivated',
+            UserDeletedActionEvent::class => 'User Deleted',
+            UserRestoredActionEvent::class => 'User Restored',
+            UserPurgedActionEvent::class => 'User Purged',
         ],
     ],
 

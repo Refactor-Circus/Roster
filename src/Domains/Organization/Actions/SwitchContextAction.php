@@ -10,9 +10,11 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Roster\Domains\Organization\Data\SwitchContextData;
 use RefactorCircus\Roster\Domains\Organization\Events\ContextSwitchedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\ContextSwitchingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\ContextSwitchingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Domains\Team\Models\TeamModel;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class SwitchContextAction
 {
@@ -40,14 +42,22 @@ final class SwitchContextAction
             }
         }
 
-        ContextSwitchingActionEvent::dispatch($user, $data);
+        $announced = [$user, $data];
 
-        DB::transaction(fn () => $this->users->profile($user)->update([
-            'current_organization_id' => $organization->getKey(),
-            'current_team_id' => $team?->getKey(),
-        ]));
+        ContextSwitchingActionEvent::dispatch(...$announced);
 
-        $user = $user->load('rosterProfile');
+        try {
+            DB::transaction(fn () => $this->users->profile($user)->update([
+                'current_organization_id' => $organization->getKey(),
+                'current_team_id' => $team?->getKey(),
+            ]));
+
+            $user = $user->load('rosterProfile');
+        } catch (Throwable $exception) {
+            ContextSwitchingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         ContextSwitchedActionEvent::dispatch($user);
 

@@ -10,7 +10,9 @@ use RefactorCircus\Roster\Domains\User\Concerns\ChangesStatus;
 use RefactorCircus\Roster\Domains\User\Data\DeactivateUserData;
 use RefactorCircus\Roster\Domains\User\Events\UserDeactivatedActionEvent;
 use RefactorCircus\Roster\Domains\User\Events\UserDeactivatingActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserDeactivatingFailedActionEvent;
 use RefactorCircus\Roster\Support\Statuses;
+use Throwable;
 
 final class DeactivateUserAction
 {
@@ -26,11 +28,19 @@ final class DeactivateUserAction
 
         $reason = $data->reason;
 
-        UserDeactivatingActionEvent::dispatch($user, $reason);
+        $announced = [$user, $reason];
 
-        DB::transaction(fn () => $this->changeStatus($user, Statuses::users()::deactivated(), $reason));
+        UserDeactivatingActionEvent::dispatch(...$announced);
 
-        $user = $user->load('rosterProfile');
+        try {
+            DB::transaction(fn () => $this->changeStatus($user, Statuses::users()::deactivated(), $reason));
+
+            $user = $user->load('rosterProfile');
+        } catch (Throwable $exception) {
+            UserDeactivatingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         UserDeactivatedActionEvent::dispatch($user, $reason);
 

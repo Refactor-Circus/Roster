@@ -6,9 +6,11 @@ namespace RefactorCircus\Roster\Domains\Team\Actions;
 
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use RefactorCircus\Roster\Domains\Team\Events\TeamShowingActionEvent;
+use RefactorCircus\Roster\Domains\Team\Events\TeamShowingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Team\Events\TeamShownActionEvent;
 use RefactorCircus\Roster\Domains\Team\Models\TeamModel;
 use RefactorCircus\Roster\Support\Tables;
+use Throwable;
 
 final class ShowTeamAction
 {
@@ -23,16 +25,22 @@ final class ShowTeamAction
     {
         TeamShowingActionEvent::dispatch($team);
 
-        $memberships = Tables::name('memberships');
+        try {
+            $memberships = Tables::name('memberships');
 
-        // Deleted users keep their seats for a restore, but aren't shown.
-        $team->load(['organization', 'memberships' => fn (BelongsToMany $query): BelongsToMany => $query
-            ->whereHas('user')
-            ->with('user')
-            ->oldest($memberships.'.created_at')
-            ->oldest($memberships.'.id')
-            ->limit(self::MEMBERS),
-        ])->loadCount('seats');
+            // Deleted users keep their seats for a restore, but aren't shown.
+            $team->load(['organization', 'memberships' => fn (BelongsToMany $query): BelongsToMany => $query
+                ->whereHas('user')
+                ->with('user')
+                ->oldest($memberships.'.created_at')
+                ->oldest($memberships.'.id')
+                ->limit(self::MEMBERS),
+            ])->loadCount('seats');
+        } catch (Throwable $exception) {
+            TeamShowingFailedActionEvent::dispatch($exception, $team);
+
+            throw $exception;
+        }
 
         TeamShownActionEvent::dispatch($team);
 

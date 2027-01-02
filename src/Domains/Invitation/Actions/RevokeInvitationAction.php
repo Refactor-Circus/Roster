@@ -9,7 +9,9 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Roster\Domains\Invitation\Enums\InvitationStatus;
 use RefactorCircus\Roster\Domains\Invitation\Events\InvitationRevokedActionEvent;
 use RefactorCircus\Roster\Domains\Invitation\Events\InvitationRevokingActionEvent;
+use RefactorCircus\Roster\Domains\Invitation\Events\InvitationRevokingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Invitation\Models\InvitationModel;
+use Throwable;
 
 final class RevokeInvitationAction
 {
@@ -21,11 +23,19 @@ final class RevokeInvitationAction
             ]);
         }
 
-        InvitationRevokingActionEvent::dispatch($invitation);
+        $announced = [$invitation];
 
-        DB::transaction(fn () => $invitation->update(['revoked_at' => now()]));
+        InvitationRevokingActionEvent::dispatch(...$announced);
 
-        $invitation = $invitation->refresh()->load('organization');
+        try {
+            DB::transaction(fn () => $invitation->update(['revoked_at' => now()]));
+
+            $invitation = $invitation->refresh()->load('organization');
+        } catch (Throwable $exception) {
+            InvitationRevokingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         InvitationRevokedActionEvent::dispatch($invitation);
 

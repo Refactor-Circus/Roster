@@ -9,9 +9,11 @@ use Illuminate\Database\Eloquent\Builder;
 use RefactorCircus\Roster\Domains\Organization\Data\ListOrganizationsData;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationsListedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationsListingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationsListingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\MembershipModel;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class ListOrganizationsAction
 {
@@ -25,47 +27,53 @@ final class ListOrganizationsAction
     {
         OrganizationsListingActionEvent::dispatch($filters);
 
-        $query = match ($filters->trashed) {
-            'only' => OrganizationModel::onlyTrashed(),
-            'with' => OrganizationModel::withTrashed(),
-            default => OrganizationModel::query(),
-        };
-        $query->with(['domains', 'links', 'owner'])->withCount(['memberships', 'teams']);
+        try {
+            $query = match ($filters->trashed) {
+                'only' => OrganizationModel::onlyTrashed(),
+                'with' => OrganizationModel::withTrashed(),
+                default => OrganizationModel::query(),
+            };
+            $query->with(['domains', 'links', 'owner'])->withCount(['memberships', 'teams']);
 
-        if ($organizations !== null) {
-            $query->whereIn('id', $organizations);
+            if ($organizations !== null) {
+                $query->whereIn('id', $organizations);
+            }
+
+            $search = $filters->search;
+
+            if ($search !== null && $search !== '') {
+                $query->where(fn (Builder $builder): Builder => $builder
+                    ->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('slug', 'like', '%'.$search.'%'));
+            }
+
+            if ($filters->status !== null) {
+                $query->where('status', $filters->status);
+            }
+
+            if ($filters->user !== null) {
+                $user = $this->users->resolve($filters->user);
+
+                $query->whereIn('id', MembershipModel::query()->select('organization_id')->where('user_id', $user->getKey()));
+            }
+
+            // Find organizations by their records in external systems.
+            $link = array_filter([
+                'source' => $filters->source,
+                'external_id' => $filters->externalId,
+                'account_number' => $filters->accountNumber,
+            ], fn (?string $value): bool => $value !== null && $value !== '');
+
+            if ($link !== []) {
+                $query->whereHas('links', fn (Builder $builder): Builder => $builder->where($link));
+            }
+
+            $organizations = $query->orderBy('name')->orderBy('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            OrganizationsListingFailedActionEvent::dispatch($exception, $filters);
+
+            throw $exception;
         }
-
-        $search = $filters->search;
-
-        if ($search !== null && $search !== '') {
-            $query->where(fn (Builder $builder): Builder => $builder
-                ->where('name', 'like', '%'.$search.'%')
-                ->orWhere('slug', 'like', '%'.$search.'%'));
-        }
-
-        if ($filters->status !== null) {
-            $query->where('status', $filters->status);
-        }
-
-        if ($filters->user !== null) {
-            $user = $this->users->resolve($filters->user);
-
-            $query->whereIn('id', MembershipModel::query()->select('organization_id')->where('user_id', $user->getKey()));
-        }
-
-        // Find organizations by their records in external systems.
-        $link = array_filter([
-            'source' => $filters->source,
-            'external_id' => $filters->externalId,
-            'account_number' => $filters->accountNumber,
-        ], fn (?string $value): bool => $value !== null && $value !== '');
-
-        if ($link !== []) {
-            $query->whereHas('links', fn (Builder $builder): Builder => $builder->where($link));
-        }
-
-        $organizations = $query->orderBy('name')->orderBy('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
         OrganizationsListedActionEvent::dispatch($filters);
 

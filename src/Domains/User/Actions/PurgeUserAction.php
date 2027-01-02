@@ -15,8 +15,10 @@ use RefactorCircus\Roster\Domains\Organization\Models\MembershipModel;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Domains\User\Events\UserPurgedActionEvent;
 use RefactorCircus\Roster\Domains\User\Events\UserPurgingActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserPurgingFailedActionEvent;
 use RefactorCircus\Roster\Domains\User\Models\ProfileModel;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class PurgeUserAction
 {
@@ -46,18 +48,24 @@ final class PurgeUserAction
 
         UserPurgingActionEvent::dispatch($user);
 
-        DB::transaction(function () use ($user, $owned): void {
-            $owned->get()->each(fn (OrganizationModel $organization) => app(PurgeOrganizationAction::class)->execute($organization, personal: true));
-            MembershipModel::query()->where('user_id', $user->getKey())->delete();
-            ProfileModel::query()->where('user_id', $user->getKey())->delete();
+        try {
+            DB::transaction(function () use ($user, $owned): void {
+                $owned->get()->each(fn (OrganizationModel $organization) => app(PurgeOrganizationAction::class)->execute($organization, personal: true));
+                MembershipModel::query()->where('user_id', $user->getKey())->delete();
+                ProfileModel::query()->where('user_id', $user->getKey())->delete();
 
-            if ($user instanceof Authenticatable) {
-                app(Roles::class)->revokeEverywhere($user);
-                app(Permissions::class)->forget($user);
-            }
+                if ($user instanceof Authenticatable) {
+                    app(Roles::class)->revokeEverywhere($user);
+                    app(Permissions::class)->forget($user);
+                }
 
-            $this->users->softDeletes() ? $user->forceDelete() : $user->delete();
-        });
+                $this->users->softDeletes() ? $user->forceDelete() : $user->delete();
+            });
+        } catch (Throwable $exception) {
+            UserPurgingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         UserPurgedActionEvent::dispatch($user);
     }

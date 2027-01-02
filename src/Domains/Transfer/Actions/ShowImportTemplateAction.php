@@ -6,8 +6,10 @@ namespace RefactorCircus\Roster\Domains\Transfer\Actions;
 
 use RefactorCircus\Roster\Domains\Transfer\Enums\TransferType;
 use RefactorCircus\Roster\Domains\Transfer\Events\ImportTemplateShowingActionEvent;
+use RefactorCircus\Roster\Domains\Transfer\Events\ImportTemplateShowingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Events\ImportTemplateShownActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Services\Transfers;
+use Throwable;
 
 final class ShowImportTemplateAction
 {
@@ -21,7 +23,13 @@ final class ShowImportTemplateAction
     {
         ImportTemplateShowingActionEvent::dispatch($type->value);
 
-        $template = $this->transfers->template($type);
+        try {
+            $template = $this->transfers->template($type);
+        } catch (Throwable $exception) {
+            ImportTemplateShowingFailedActionEvent::dispatch($exception, $type->value);
+
+            throw $exception;
+        }
 
         ImportTemplateShownActionEvent::dispatch($type->value);
 

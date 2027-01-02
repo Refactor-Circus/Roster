@@ -10,7 +10,9 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Domains\User\Events\UserRestoredActionEvent;
 use RefactorCircus\Roster\Domains\User\Events\UserRestoringActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserRestoringFailedActionEvent;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class RestoreUserAction
 {
@@ -26,18 +28,26 @@ final class RestoreUserAction
             throw ValidationException::withMessages(['user' => __('roster::roster.not_deleted')]);
         }
 
-        UserRestoringActionEvent::dispatch($user);
+        $announced = [$user];
 
-        DB::transaction(function () use ($user): void {
-            if (method_exists($user, 'restore')) {
-                $user->restore();
-            }
+        UserRestoringActionEvent::dispatch(...$announced);
 
-            // Their personal organization comes back with them.
-            OrganizationModel::onlyTrashed()->where('owner_id', $user->getKey())->where('personal', true)->get()->each(fn (OrganizationModel $organization): bool => $organization->restore());
-        });
+        try {
+            DB::transaction(function () use ($user): void {
+                if (method_exists($user, 'restore')) {
+                    $user->restore();
+                }
 
-        $user = $user->load('rosterProfile');
+                // Their personal organization comes back with them.
+                OrganizationModel::onlyTrashed()->where('owner_id', $user->getKey())->where('personal', true)->get()->each(fn (OrganizationModel $organization): bool => $organization->restore());
+            });
+
+            $user = $user->load('rosterProfile');
+        } catch (Throwable $exception) {
+            UserRestoringFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         UserRestoredActionEvent::dispatch($user);
 

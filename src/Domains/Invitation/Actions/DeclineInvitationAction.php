@@ -10,7 +10,9 @@ use RefactorCircus\Roster\Domains\Invitation\Concerns\ResolvesInvitations;
 use RefactorCircus\Roster\Domains\Invitation\Data\DeclineInvitationData;
 use RefactorCircus\Roster\Domains\Invitation\Events\InvitationDeclinedActionEvent;
 use RefactorCircus\Roster\Domains\Invitation\Events\InvitationDecliningActionEvent;
+use RefactorCircus\Roster\Domains\Invitation\Events\InvitationDecliningFailedActionEvent;
 use RefactorCircus\Roster\Domains\Invitation\Models\InvitationModel;
+use Throwable;
 
 final class DeclineInvitationAction
 {
@@ -23,11 +25,19 @@ final class DeclineInvitationAction
     {
         $invitation = $this->pendingInvitationFor($data->token, $user);
 
-        InvitationDecliningActionEvent::dispatch($invitation, $user);
+        $announced = [$invitation, $user];
 
-        DB::transaction(fn () => $invitation->update(['declined_at' => now()]));
+        InvitationDecliningActionEvent::dispatch(...$announced);
 
-        $invitation = $invitation->refresh()->load('organization');
+        try {
+            DB::transaction(fn () => $invitation->update(['declined_at' => now()]));
+
+            $invitation = $invitation->refresh()->load('organization');
+        } catch (Throwable $exception) {
+            InvitationDecliningFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         InvitationDeclinedActionEvent::dispatch($invitation, $user);
 

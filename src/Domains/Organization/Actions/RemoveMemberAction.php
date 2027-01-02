@@ -10,7 +10,9 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Roster\Domains\Organization\Concerns\ManagesMemberships;
 use RefactorCircus\Roster\Domains\Organization\Events\MemberRemovedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\MemberRemovingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\MemberRemovingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
+use Throwable;
 
 final class RemoveMemberAction
 {
@@ -30,13 +32,19 @@ final class RemoveMemberAction
 
         MemberRemovingActionEvent::dispatch($organization, $user);
 
-        DB::transaction(function () use ($organization, $user, $membership): void {
-            // Before the seats go: the roles on each team they sat on go too.
-            $this->revokeRoles($user, $organization);
-            $membership->teams()->detach();
-            $membership->delete();
-            $this->forgetContext($user, $organization);
-        });
+        try {
+            DB::transaction(function () use ($organization, $user, $membership): void {
+                // Before the seats go: the roles on each team they sat on go too.
+                $this->revokeRoles($user, $organization);
+                $membership->teams()->detach();
+                $membership->delete();
+                $this->forgetContext($user, $organization);
+            });
+        } catch (Throwable $exception) {
+            MemberRemovingFailedActionEvent::dispatch($exception, $organization, $user);
+
+            throw $exception;
+        }
 
         MemberRemovedActionEvent::dispatch($organization, $user);
     }
