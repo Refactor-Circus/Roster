@@ -13,7 +13,7 @@ use RefactorCircus\Roster\Domains\Transfer\Exceptions\TransfersUnavailableExcept
 use RefactorCircus\Roster\Domains\Transfer\Services\Transfers;
 
 it('defines a flag for each of its features', function (): void {
-    expect(Feature::defined())->toContain('roster.api', 'roster.mcp', 'roster.transfers');
+    expect(Feature::defined())->toContain('roster.api', 'roster.mcp', 'roster.history.api', 'roster.history.mcp', 'roster.cortex', 'roster.transfers');
 });
 
 it('offers the flows and starts transfers only while the flag is on', function (): void {

@@ -41,7 +41,7 @@ function rosterSuitePackages(string $section): array
 it('requires Impex 4, Keen 4 and Keystone 4 and no other suite package', function (): void {
     expect(rosterSuitePackages('require'))->toBe([
         'refactor-circus/impex' => '^4.1',
-        'refactor-circus/keen' => '^4.0',
+        'refactor-circus/keen' => '^4.1',
         'refactor-circus/keystone' => '^4.1',
     ])
         ->and(array_keys((array) rosterComposer()['require']))->toContain('php', 'laravel/framework', 'laravel/mcp');

@@ -74,6 +74,11 @@ class RosterServiceProvider extends PackageServiceProvider
             ->label('Roster')
             ->server(RosterServer::class)
             ->authorization()
+            ->feature('api', config: 'routes.enabled', default: true)
+            ->feature('mcp', config: 'mcp.web.enabled', default: true)
+            ->feature('history.api', config: 'keen.history.routes', default: false, strict: true)
+            ->feature('history.mcp', config: 'keen.history.mcp', default: false, strict: true)
+            ->feature('cortex', config: 'cortex.enabled', default: true, everyone: true)
             ->feature('transfers', config: 'transfers.enabled', default: true);
     }
 
