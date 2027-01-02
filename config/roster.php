@@ -525,6 +525,9 @@ return [
     | organization and team. Reading it needs the global `roster.audit.view`
     | ability; keep an authentication middleware in `routes.middleware`.
     |
+    | With Laravel Pennant, `audit.enabled` is only the starting value of the
+    | `roster.keen` flag, which then decides, for everyone.
+    |
     */
 
     'audit' => [

@@ -967,6 +967,7 @@ Each of these can be turned on and off. With [Laravel Pennant](https://laravel.c
 | `roster.history.mcp` | `keen.history.mcp` | on | The history tool on the MCP server |
 | `roster.cortex` | `cortex.enabled` | on | Offering the MCP server and its tools to agents, with Cortex installed. One value for everyone |
 | `roster.transfers` | `transfers.enabled` | on | CSV import and export |
+| `roster.keen` | `audit.enabled` | on | Keen recording this package's changes, and serving their history. One value for everyone |
 | `roster.spotlight` | `spotlight.enabled` | on | Tracking this package's events with Spotlight, when it is installed |
 
 `Feature::for(null)->activate('roster.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('roster.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it. The public invitation lookup follows `roster.api`. Earlier transfers can still be listed and downloaded while `roster.transfers` is off.

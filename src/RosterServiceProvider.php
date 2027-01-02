@@ -80,6 +80,7 @@ class RosterServiceProvider extends PackageServiceProvider
             ->feature('history.mcp', config: 'keen.history.mcp', default: false, strict: true)
             ->feature('cortex', config: 'cortex.enabled', default: true, everyone: true)
             ->feature('transfers', config: 'transfers.enabled', default: true)
+            ->feature('keen', config: 'audit.enabled', default: true, everyone: true)
             ->feature('spotlight', config: 'spotlight.enabled', default: true);
     }
 
@@ -331,7 +332,7 @@ class RosterServiceProvider extends PackageServiceProvider
     private function registerAudit(): void
     {
         $this->app->booted(function (): void {
-            if (! $this->app->make(Keen::class)->audits($this->package())) {
+            if (! $this->app->make(Keen::class)->mayAudit($this->package())) {
                 return;
             }
 
