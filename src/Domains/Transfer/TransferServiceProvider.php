@@ -7,6 +7,7 @@ namespace RefactorCircus\Roster\Domains\Transfer;
 use Illuminate\Contracts\Events\Dispatcher;
 use RefactorCircus\Impex\Domains\Flow\Services\FlowRegistry;
 use RefactorCircus\Impex\Domains\Run\Events\RunFailed;
+use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 use RefactorCircus\Roster\Domains\Transfer\Console\Commands\PruneTransfersCommand;
 use RefactorCircus\Roster\Domains\Transfer\Enums\TransferStatus;
@@ -41,16 +42,16 @@ class TransferServiceProvider extends ServiceProvider
     }
 
     /**
-     * While `roster.transfers.enabled` is on, register the import and export
-     * flows with Impex and mark a transfer failed if its run fails. Off,
-     * neither is registered: no new transfer can start.
+     * Register the import and export flows with Impex, offered while the
+     * `transfers` feature is on, and mark a transfer failed if its run fails.
+     * Off, no new transfer can start.
      *
      * The flows keep their `RefactorCircus\Roster\Transfers\Flows` class names: Impex
      * stores them on every run and batch, and replays in-flight runs by them.
      */
     private function registerTransfers(): void
     {
-        if (! $this->app->make(Transfers::class)->available()) {
+        if (! $this->app->make(Features::class)->registers('roster.transfers')) {
             return;
         }
 
@@ -58,7 +59,7 @@ class TransferServiceProvider extends ServiceProvider
             $flows->registerMany([
                 Transfers::IMPORT_FLOW => ImportFlow::class,
                 Transfers::EXPORT_FLOW => ExportFlow::class,
-            ]);
+            ], when: fn (): bool => app(Transfers::class)->available());
         });
 
         $this->app->make(Dispatcher::class)->listen(RunFailed::class, function (RunFailed $event): void {

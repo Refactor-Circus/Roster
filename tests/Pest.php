@@ -25,6 +25,7 @@ use RefactorCircus\Roster\Tests\CortexTestCase;
 use RefactorCircus\Roster\Tests\DefaultsTestCase;
 use RefactorCircus\Roster\Tests\HistoryOffTestCase;
 use RefactorCircus\Roster\Tests\KeenTestCase;
+use RefactorCircus\Roster\Tests\PennantTestCase;
 use RefactorCircus\Roster\Tests\RenamedTablesTestCase;
 use RefactorCircus\Roster\Tests\TestCase;
 use RefactorCircus\Roster\Tests\TraitlessTestCase;
@@ -33,6 +34,7 @@ use Workbench\App\Models\User;
 use Workbench\Database\Factories\UserFactory;
 
 uses(TestCase::class)->in('Feature');
+uses(PennantTestCase::class)->in('Pennant');
 uses(AuthorizationTestCase::class)->in('Authorization');
 uses(CortexTestCase::class)->in('Cortex');
 uses(DefaultsTestCase::class)->in('Defaults');

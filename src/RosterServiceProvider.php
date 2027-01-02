@@ -73,7 +73,8 @@ class RosterServiceProvider extends PackageServiceProvider
         return Package::make('roster', __NAMESPACE__)
             ->label('Roster')
             ->server(RosterServer::class)
-            ->authorization();
+            ->authorization()
+            ->feature('transfers', config: 'transfers.enabled', default: true);
     }
 
     /**
