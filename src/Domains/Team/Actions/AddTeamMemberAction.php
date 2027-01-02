@@ -11,8 +11,10 @@ use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Domains\Team\Data\AddTeamMemberData;
 use RefactorCircus\Roster\Domains\Team\Events\TeamMemberAddedActionEvent;
 use RefactorCircus\Roster\Domains\Team\Events\TeamMemberAddingActionEvent;
+use RefactorCircus\Roster\Domains\Team\Events\TeamMemberAddingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Team\Models\TeamModel;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class AddTeamMemberAction
 {
@@ -39,9 +41,15 @@ final class AddTeamMemberAction
 
         TeamMemberAddingActionEvent::dispatch($team, $user);
 
-        DB::transaction(fn () => $this->seat($team, $membership));
+        try {
+            DB::transaction(fn () => $this->seat($team, $membership));
 
-        $team->load(['organization', 'memberships.user'])->loadCount('seats');
+            $team->load(['organization', 'memberships.user'])->loadCount('seats');
+        } catch (Throwable $exception) {
+            TeamMemberAddingFailedActionEvent::dispatch($exception, $team, $user);
+
+            throw $exception;
+        }
 
         TeamMemberAddedActionEvent::dispatch($team, $user);
 

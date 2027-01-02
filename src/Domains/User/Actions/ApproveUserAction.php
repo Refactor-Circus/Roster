@@ -9,8 +9,10 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Roster\Domains\User\Concerns\ChangesStatus;
 use RefactorCircus\Roster\Domains\User\Events\UserApprovedActionEvent;
 use RefactorCircus\Roster\Domains\User\Events\UserApprovingActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserApprovingFailedActionEvent;
 use RefactorCircus\Roster\Domains\User\Services\Approvals;
 use RefactorCircus\Roster\Support\Statuses;
+use Throwable;
 
 final class ApproveUserAction
 {
@@ -23,11 +25,19 @@ final class ApproveUserAction
     {
         $this->guardPending($user, $actor);
 
-        UserApprovingActionEvent::dispatch($user);
+        $announced = [$user];
 
-        DB::transaction(fn () => $this->changeStatus($user, Statuses::users()::active(), null));
+        UserApprovingActionEvent::dispatch(...$announced);
 
-        $user = $user->load('rosterProfile');
+        try {
+            DB::transaction(fn () => $this->changeStatus($user, Statuses::users()::active(), null));
+
+            $user = $user->load('rosterProfile');
+        } catch (Throwable $exception) {
+            UserApprovingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         UserApprovedActionEvent::dispatch($user);
 

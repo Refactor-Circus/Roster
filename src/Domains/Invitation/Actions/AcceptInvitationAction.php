@@ -10,12 +10,14 @@ use RefactorCircus\Roster\Domains\Invitation\Concerns\ResolvesInvitations;
 use RefactorCircus\Roster\Domains\Invitation\Data\AcceptInvitationData;
 use RefactorCircus\Roster\Domains\Invitation\Events\InvitationAcceptedActionEvent;
 use RefactorCircus\Roster\Domains\Invitation\Events\InvitationAcceptingActionEvent;
+use RefactorCircus\Roster\Domains\Invitation\Events\InvitationAcceptingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Invitation\Models\InvitationModel;
 use RefactorCircus\Roster\Domains\Organization\Concerns\ManagesMemberships;
 use RefactorCircus\Roster\Domains\Organization\Enums\MembershipSource;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Domains\Team\Models\TeamModel;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class AcceptInvitationAction
 {
@@ -33,33 +35,41 @@ final class AcceptInvitationAction
     {
         $invitation = $this->pendingInvitationFor($data->token, $user);
 
-        InvitationAcceptingActionEvent::dispatch($invitation, $user);
+        $announced = [$invitation, $user];
 
-        DB::transaction(function () use ($invitation, $user): void {
-            /** @var OrganizationModel $organization */
-            $organization = $invitation->organization;
+        InvitationAcceptingActionEvent::dispatch(...$announced);
 
-            $membership = $this->join($organization, $user, MembershipSource::Invitation);
+        try {
+            DB::transaction(function () use ($invitation, $user): void {
+                /** @var OrganizationModel $organization */
+                $organization = $invitation->organization;
 
-            $teams = TeamModel::query()
-                ->where('organization_id', $organization->getKey())
-                ->whereIn('id', (array) $invitation->teams)
-                ->get();
+                $membership = $this->join($organization, $user, MembershipSource::Invitation);
 
-            foreach ($teams as $team) {
-                $this->seat($team, $membership);
-            }
+                $teams = TeamModel::query()
+                    ->where('organization_id', $organization->getKey())
+                    ->whereIn('id', (array) $invitation->teams)
+                    ->get();
 
-            $profile = $this->users->profile($user);
+                foreach ($teams as $team) {
+                    $this->seat($team, $membership);
+                }
 
-            if ($profile->current_organization_id === null) {
-                $profile->update(['current_organization_id' => $organization->getKey()]);
-            }
+                $profile = $this->users->profile($user);
 
-            $invitation->update(['accepted_at' => now()]);
-        });
+                if ($profile->current_organization_id === null) {
+                    $profile->update(['current_organization_id' => $organization->getKey()]);
+                }
 
-        $invitation = $invitation->refresh()->load('organization');
+                $invitation->update(['accepted_at' => now()]);
+            });
+
+            $invitation = $invitation->refresh()->load('organization');
+        } catch (Throwable $exception) {
+            InvitationAcceptingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         InvitationAcceptedActionEvent::dispatch($invitation, $user);
 

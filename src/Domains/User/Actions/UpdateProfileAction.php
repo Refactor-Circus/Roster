@@ -10,7 +10,9 @@ use RefactorCircus\Roster\Domains\User\Concerns\ProfileRules;
 use RefactorCircus\Roster\Domains\User\Data\UpdateProfileData;
 use RefactorCircus\Roster\Domains\User\Events\ProfileUpdatedActionEvent;
 use RefactorCircus\Roster\Domains\User\Events\ProfileUpdatingActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\ProfileUpdatingFailedActionEvent;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class UpdateProfileAction
 {
@@ -20,13 +22,21 @@ final class UpdateProfileAction
 
     public function execute(Model $user, UpdateProfileData $data): Model
     {
-        ProfileUpdatingActionEvent::dispatch($user, $data);
+        $announced = [$user, $data];
 
-        DB::transaction(function () use ($user, $data): void {
-            $this->users->profile($user)->update(self::profileAttributes($data));
-        });
+        ProfileUpdatingActionEvent::dispatch(...$announced);
 
-        $user = $user->load('rosterProfile');
+        try {
+            DB::transaction(function () use ($user, $data): void {
+                $this->users->profile($user)->update(self::profileAttributes($data));
+            });
+
+            $user = $user->load('rosterProfile');
+        } catch (Throwable $exception) {
+            ProfileUpdatingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         ProfileUpdatedActionEvent::dispatch($user);
 

@@ -12,7 +12,9 @@ use RefactorCircus\Roster\Domains\Organization\Data\SyncOrganizationData;
 use RefactorCircus\Roster\Domains\Organization\Data\SyncOrganizationsData;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationsSyncedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationsSyncingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationsSyncingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationLinkModel;
+use Throwable;
 
 final class SyncOrganizationsAction
 {
@@ -30,37 +32,45 @@ final class SyncOrganizationsAction
     {
         $records = $data->records;
 
-        OrganizationsSyncingActionEvent::dispatch(count($records));
+        $announced = [count($records)];
 
-        $results = [];
-        $links = app(SyncOrganizationAction::class)->links($records);
-        $unchanged = [];
+        OrganizationsSyncingActionEvent::dispatch(...$announced);
 
-        foreach ($records as $record) {
-            $entry = ['source' => $record['source'] ?? null, 'external_id' => $record['external_id'] ?? null];
+        try {
+            $results = [];
+            $links = app(SyncOrganizationAction::class)->links($records);
+            $unchanged = [];
 
-            try {
-                $data = SyncOrganizationData::from($record);
-                $key = $data->source."\0".$data->externalId;
-                $link = array_key_exists($key, $links) ? $links[$key] : new Missing;
+            foreach ($records as $record) {
+                $entry = ['source' => $record['source'] ?? null, 'external_id' => $record['external_id'] ?? null];
 
-                $result = app(SyncOrganizationAction::class)->execute($data, fresh: false, link: $link, touch: false);
-                // A record repeated later in the batch finds the link this one made.
-                $links[$key] = $result->link;
+                try {
+                    $data = SyncOrganizationData::from($record);
+                    $key = $data->source."\0".$data->externalId;
+                    $link = array_key_exists($key, $links) ? $links[$key] : new Missing;
 
-                if ($result->outcome === OrganizationSyncResult::UNCHANGED) {
-                    $unchanged[] = $result->link;
+                    $result = app(SyncOrganizationAction::class)->execute($data, fresh: false, link: $link, touch: false);
+                    // A record repeated later in the batch finds the link this one made.
+                    $links[$key] = $result->link;
+
+                    if ($result->outcome === OrganizationSyncResult::UNCHANGED) {
+                        $unchanged[] = $result->link;
+                    }
+
+                    $results[] = $entry + ['outcome' => $result->outcome, 'result' => $result];
+                } catch (ValidationException $exception) {
+                    $results[] = $entry + ['outcome' => self::ERROR, 'errors' => $exception->errors()];
                 }
-
-                $results[] = $entry + ['outcome' => $result->outcome, 'result' => $result];
-            } catch (ValidationException $exception) {
-                $results[] = $entry + ['outcome' => self::ERROR, 'errors' => $exception->errors()];
             }
+
+            $this->touch($unchanged);
+
+            $summary = array_count_values(array_column($results, 'outcome'));
+        } catch (Throwable $exception) {
+            OrganizationsSyncingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
         }
-
-        $this->touch($unchanged);
-
-        $summary = array_count_values(array_column($results, 'outcome'));
 
         OrganizationsSyncedActionEvent::dispatch($summary);
 

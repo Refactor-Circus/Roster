@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Roster\Transfers\Flows\Actions;
 
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Impex\Domains\Flow\Support\ResumableAction;
 use RefactorCircus\Roster\Domains\Transfer\Events\ExportBuildingActionEvent;
+use RefactorCircus\Roster\Domains\Transfer\Events\ExportBuildingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Events\ExportBuiltActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Models\TransferModel;
+use RefactorCircus\Roster\Domains\Transfer\Services\Exporters\Exporter;
 use RefactorCircus\Roster\Domains\Transfer\Services\Transfers;
 use RefactorCircus\Roster\Domains\Transfer\Support\Csv\Writer;
+use Throwable;
 
 /**
  * Write the export in chunks, yielding when the step's time runs short and
@@ -31,13 +35,27 @@ final class BuildExport extends ResumableAction
         // A resumed step carries on the export it already announced.
         if ($state === null) {
             ExportBuildingActionEvent::dispatch($model);
+        }
+
+        try {
+            return $this->write($exporter, $model, $disk, $path, $state === null, $after, $written);
+        } catch (Throwable $exception) {
+            ExportBuildingFailedActionEvent::dispatch($exception, $model);
+
+            throw $exception;
+        }
+    }
+
+    private function write(Exporter $exporter, TransferModel $model, Filesystem $disk, string $path, bool $first, ?string $after, int $written): mixed
+    {
+        if ($first) {
             $disk->put($path, '');
             DB::transaction(fn (): bool => $model->update(['output_path' => $path]));
         }
 
         $writer = new Writer($disk->path($path), append: true);
 
-        if ($state === null) {
+        if ($first) {
             $writer->write($exporter->headers());
         }
 

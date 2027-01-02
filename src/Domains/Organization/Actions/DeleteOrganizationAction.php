@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationDeletedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationDeletingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationDeletingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
+use Throwable;
 
 final class DeleteOrganizationAction
 {
@@ -28,7 +30,13 @@ final class DeleteOrganizationAction
 
         OrganizationDeletingActionEvent::dispatch($organization);
 
-        DB::transaction(fn () => $organization->delete());
+        try {
+            DB::transaction(fn () => $organization->delete());
+        } catch (Throwable $exception) {
+            OrganizationDeletingFailedActionEvent::dispatch($exception, $organization);
+
+            throw $exception;
+        }
 
         OrganizationDeletedActionEvent::dispatch($organization);
     }

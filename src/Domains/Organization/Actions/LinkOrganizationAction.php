@@ -10,8 +10,10 @@ use RefactorCircus\Keystone\Data\Missing;
 use RefactorCircus\Roster\Domains\Organization\Data\LinkOrganizationData;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationLinkedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationLinkingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationLinkingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationLinkModel;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
+use Throwable;
 
 final class LinkOrganizationAction
 {
@@ -37,10 +39,16 @@ final class LinkOrganizationAction
 
         OrganizationLinkingActionEvent::dispatch($organization, $data);
 
-        $link = DB::transaction(fn (): OrganizationLinkModel => OrganizationLinkModel::query()->updateOrCreate(
-            ['organization_id' => $organization->getKey(), 'source' => $source],
-            ['external_id' => $externalId] + ($data->accountNumber instanceof Missing ? [] : ['account_number' => $data->accountNumber]),
-        ));
+        try {
+            $link = DB::transaction(fn (): OrganizationLinkModel => OrganizationLinkModel::query()->updateOrCreate(
+                ['organization_id' => $organization->getKey(), 'source' => $source],
+                ['external_id' => $externalId] + ($data->accountNumber instanceof Missing ? [] : ['account_number' => $data->accountNumber]),
+            ));
+        } catch (Throwable $exception) {
+            OrganizationLinkingFailedActionEvent::dispatch($exception, $organization, $data);
+
+            throw $exception;
+        }
 
         OrganizationLinkedActionEvent::dispatch($organization, $source, $externalId, $link->account_number);
 

@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationRestoredActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationRestoringActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationRestoringFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
+use Throwable;
 
 final class RestoreOrganizationAction
 {
@@ -22,11 +24,19 @@ final class RestoreOrganizationAction
             throw ValidationException::withMessages(['organization' => __('roster::roster.not_deleted')]);
         }
 
-        OrganizationRestoringActionEvent::dispatch($organization);
+        $announced = [$organization];
 
-        DB::transaction(fn () => $organization->restore());
+        OrganizationRestoringActionEvent::dispatch(...$announced);
 
-        $organization = $organization->load(['domains', 'links', 'owner'])->loadCount(['memberships', 'teams']);
+        try {
+            DB::transaction(fn () => $organization->restore());
+
+            $organization = $organization->load(['domains', 'links', 'owner'])->loadCount(['memberships', 'teams']);
+        } catch (Throwable $exception) {
+            OrganizationRestoringFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         OrganizationRestoredActionEvent::dispatch($organization);
 

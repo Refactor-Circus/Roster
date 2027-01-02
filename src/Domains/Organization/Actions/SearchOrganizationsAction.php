@@ -8,8 +8,10 @@ use Illuminate\Database\Eloquent\Collection;
 use RefactorCircus\Roster\Domains\Organization\Data\SearchOrganizationsData;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationsSearchedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\OrganizationsSearchingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OrganizationsSearchingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Support\PrefixSearch;
+use Throwable;
 
 final class SearchOrganizationsAction
 {
@@ -25,17 +27,23 @@ final class SearchOrganizationsAction
     {
         OrganizationsSearchingActionEvent::dispatch($data);
 
-        $query = OrganizationModel::query()->with(['links', 'owner']);
+        try {
+            $query = OrganizationModel::query()->with(['links', 'owner']);
 
-        if ($within !== null) {
-            $query->whereIn('id', $within);
+            if ($within !== null) {
+                $query->whereIn('id', $within);
+            }
+
+            $organizations = PrefixSearch::apply($query, ['name', 'slug'], $data->q)
+                ->orderBy('name')
+                ->orderBy('id')
+                ->limit($data->limit)
+                ->get();
+        } catch (Throwable $exception) {
+            OrganizationsSearchingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
         }
-
-        $organizations = PrefixSearch::apply($query, ['name', 'slug'], $data->q)
-            ->orderBy('name')
-            ->orderBy('id')
-            ->limit($data->limit)
-            ->get();
 
         OrganizationsSearchedActionEvent::dispatch($data);
 

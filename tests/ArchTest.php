@@ -155,8 +155,8 @@ arch('every API and MCP request names the permission it needs')
     ->classes()
     ->toHaveMethod('ability');
 
-arch('every action dispatches a starting and a finished event')
-    ->expect(fn (): array => Arch::actionEventGaps(ROSTER_ACTIONS))
+arch('every action dispatches a starting, a finished and a failed event')
+    ->expect(fn (): array => Arch::actionEventGaps(ROSTER_ACTIONS, failed: true))
     ->toBeEmpty();
 
 arch('actions write inside a transaction')

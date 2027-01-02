@@ -16,6 +16,7 @@ use RefactorCircus\Roster\Domains\Organization\Concerns\ManagesMemberships;
 use RefactorCircus\Roster\Domains\Organization\Enums\MembershipSource;
 use RefactorCircus\Roster\Domains\Organization\Events\MemberAddedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\MemberAddingActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\MemberAddingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\MembershipModel;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Domains\Team\Actions\AddTeamMemberAction;
@@ -29,6 +30,7 @@ use RefactorCircus\Roster\Domains\User\Data\UpdateProfileData;
 use RefactorCircus\Roster\Support\Authorization\Authorizer;
 use RefactorCircus\Roster\Support\Users;
 use RuntimeException;
+use Throwable;
 
 /**
  * Members into an organization: `email, name, display_name, teams, role`.
@@ -207,7 +209,15 @@ final class MembersPlanner extends Planner
         // the import source but announce it the same way.
         if (! $facts['member']) {
             MemberAddingActionEvent::dispatch($organization, $user);
-            $this->join($organization, $user, MembershipSource::Import);
+
+            try {
+                $this->join($organization, $user, MembershipSource::Import);
+            } catch (Throwable $exception) {
+                MemberAddingFailedActionEvent::dispatch($exception, $organization, $user);
+
+                throw $exception;
+            }
+
             MemberAddedActionEvent::dispatch($organization, $user);
         }
 

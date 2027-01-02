@@ -6,10 +6,12 @@ namespace RefactorCircus\Roster\Domains\User\Actions;
 
 use Illuminate\Support\Facades\Cache;
 use RefactorCircus\Roster\Domains\User\Events\UserStatsShowingActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserStatsShowingFailedActionEvent;
 use RefactorCircus\Roster\Domains\User\Events\UserStatsShownActionEvent;
 use RefactorCircus\Roster\Domains\User\Models\ProfileModel;
 use RefactorCircus\Roster\Support\Statuses;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class ShowUserStatsAction
 {
@@ -28,8 +30,14 @@ final class ShowUserStatsAction
     {
         UserStatsShowingActionEvent::dispatch();
 
-        /** @var array{total: int, by_status: array<string, int>} $stats */
-        $stats = Cache::remember(Users::STATUS_COUNTS_CACHE, 60, fn (): array => $this->count());
+        try {
+            /** @var array{total: int, by_status: array<string, int>} $stats */
+            $stats = Cache::remember(Users::STATUS_COUNTS_CACHE, 60, fn (): array => $this->count());
+        } catch (Throwable $exception) {
+            UserStatsShowingFailedActionEvent::dispatch($exception);
+
+            throw $exception;
+        }
 
         UserStatsShownActionEvent::dispatch($stats);
 

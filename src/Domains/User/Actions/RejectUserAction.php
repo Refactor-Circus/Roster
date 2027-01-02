@@ -10,8 +10,10 @@ use RefactorCircus\Roster\Domains\User\Concerns\ChangesStatus;
 use RefactorCircus\Roster\Domains\User\Data\RejectUserData;
 use RefactorCircus\Roster\Domains\User\Events\UserRejectedActionEvent;
 use RefactorCircus\Roster\Domains\User\Events\UserRejectingActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserRejectingFailedActionEvent;
 use RefactorCircus\Roster\Domains\User\Services\Approvals;
 use RefactorCircus\Roster\Support\Statuses;
+use Throwable;
 
 final class RejectUserAction
 {
@@ -28,11 +30,19 @@ final class RejectUserAction
 
         $reason = $data->reason;
 
-        UserRejectingActionEvent::dispatch($user, $reason);
+        $announced = [$user, $reason];
 
-        DB::transaction(fn () => $this->changeStatus($user, Statuses::users()::deactivated(), $reason));
+        UserRejectingActionEvent::dispatch(...$announced);
 
-        $user = $user->load('rosterProfile');
+        try {
+            DB::transaction(fn () => $this->changeStatus($user, Statuses::users()::deactivated(), $reason));
+
+            $user = $user->load('rosterProfile');
+        } catch (Throwable $exception) {
+            UserRejectingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         UserRejectedActionEvent::dispatch($user, $reason);
 

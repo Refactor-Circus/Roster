@@ -11,8 +11,10 @@ use RefactorCircus\Impex\Impex;
 use RefactorCircus\Roster\Domains\Transfer\Enums\TransferStatus;
 use RefactorCircus\Roster\Domains\Transfer\Events\TransferCancelledActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Events\TransferCancellingActionEvent;
+use RefactorCircus\Roster\Domains\Transfer\Events\TransferCancellingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Models\TransferModel;
 use RefactorCircus\Roster\Domains\Transfer\Services\Transfers;
+use Throwable;
 
 final class CancelTransferAction
 {
@@ -30,28 +32,36 @@ final class CancelTransferAction
             throw ValidationException::withMessages(['transfer' => __('roster::roster.transfer_finished')]);
         }
 
-        TransferCancellingActionEvent::dispatch($transfer);
+        $announced = [$transfer];
 
-        $run = RunModel::query()->find($transfer->impex_run_id);
-        $impex = app(Impex::class);
+        TransferCancellingActionEvent::dispatch(...$announced);
 
-        if ($run instanceof RunModel && $transfer->status === TransferStatus::AwaitingConfirmation) {
-            $impex->signal($run, 'confirm', ['confirmed' => false, 'reason' => 'cancelled']);
-        } elseif ($run instanceof RunModel) {
-            $impex->cancel($run, 'Cancelled in Roster.');
-        }
+        try {
+            $run = RunModel::query()->find($transfer->impex_run_id);
+            $impex = app(Impex::class);
 
-        // Impex settles the run on its own; Roster's write is only the
-        // transfer's status, if the run has not already closed it.
-        $transfer = DB::transaction(function () use ($transfer): TransferModel {
-            $transfer->refresh();
-
-            if (! $transfer->status->isFinished()) {
-                $transfer->update(['status' => TransferStatus::Cancelled, 'finished_at' => now()]);
+            if ($run instanceof RunModel && $transfer->status === TransferStatus::AwaitingConfirmation) {
+                $impex->signal($run, 'confirm', ['confirmed' => false, 'reason' => 'cancelled']);
+            } elseif ($run instanceof RunModel) {
+                $impex->cancel($run, 'Cancelled in Roster.');
             }
 
-            return $transfer->refresh();
-        });
+            // Impex settles the run on its own; Roster's write is only the
+            // transfer's status, if the run has not already closed it.
+            $transfer = DB::transaction(function () use ($transfer): TransferModel {
+                $transfer->refresh();
+
+                if (! $transfer->status->isFinished()) {
+                    $transfer->update(['status' => TransferStatus::Cancelled, 'finished_at' => now()]);
+                }
+
+                return $transfer->refresh();
+            });
+        } catch (Throwable $exception) {
+            TransferCancellingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         TransferCancelledActionEvent::dispatch($transfer);
 

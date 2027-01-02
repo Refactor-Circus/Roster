@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Roster\Domains\Impersonation\Data\StopImpersonationData;
 use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationStoppedActionEvent;
 use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationStoppingActionEvent;
+use RefactorCircus\Roster\Domains\Impersonation\Events\ImpersonationStoppingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Impersonation\Models\ImpersonationModel;
+use Throwable;
 
 final class StopImpersonationAction
 {
@@ -27,11 +29,17 @@ final class StopImpersonationAction
 
         ImpersonationStoppingActionEvent::dispatch($impersonation, $data);
 
-        DB::transaction(fn () => $impersonation->update([
-            'token_hash' => null,
-            'ended_at' => now(),
-            'end_reason' => $why,
-        ]));
+        try {
+            DB::transaction(fn () => $impersonation->update([
+                'token_hash' => null,
+                'ended_at' => now(),
+                'end_reason' => $why,
+            ]));
+        } catch (Throwable $exception) {
+            ImpersonationStoppingFailedActionEvent::dispatch($exception, $impersonation, $data);
+
+            throw $exception;
+        }
 
         ImpersonationStoppedActionEvent::dispatch($impersonation, $why);
 

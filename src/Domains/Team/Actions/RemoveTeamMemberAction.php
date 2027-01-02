@@ -11,8 +11,10 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Roster\Domains\Organization\Concerns\ManagesMemberships;
 use RefactorCircus\Roster\Domains\Team\Events\TeamMemberRemovedActionEvent;
 use RefactorCircus\Roster\Domains\Team\Events\TeamMemberRemovingActionEvent;
+use RefactorCircus\Roster\Domains\Team\Events\TeamMemberRemovingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Team\Models\TeamMemberModel;
 use RefactorCircus\Roster\Domains\Team\Models\TeamModel;
+use Throwable;
 
 final class RemoveTeamMemberAction
 {
@@ -28,13 +30,19 @@ final class RemoveTeamMemberAction
 
         TeamMemberRemovingActionEvent::dispatch($team, $user);
 
-        DB::transaction(function () use ($seat, $user, $team): void {
-            $seat->delete();
-            $this->revokeRoles($user, team: $team);
-            $this->forgetContext($user, team: $team);
-        });
+        try {
+            DB::transaction(function () use ($seat, $user, $team): void {
+                $seat->delete();
+                $this->revokeRoles($user, team: $team);
+                $this->forgetContext($user, team: $team);
+            });
 
-        $team->load(['organization', 'memberships.user'])->loadCount('seats');
+            $team->load(['organization', 'memberships.user'])->loadCount('seats');
+        } catch (Throwable $exception) {
+            TeamMemberRemovingFailedActionEvent::dispatch($exception, $team, $user);
+
+            throw $exception;
+        }
 
         TeamMemberRemovedActionEvent::dispatch($team, $user);
 

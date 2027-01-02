@@ -12,9 +12,11 @@ use RefactorCircus\Impex\Impex;
 use RefactorCircus\Roster\Domains\Transfer\Enums\TransferStatus;
 use RefactorCircus\Roster\Domains\Transfer\Events\TransferConfirmedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Events\TransferConfirmingActionEvent;
+use RefactorCircus\Roster\Domains\Transfer\Events\TransferConfirmingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Models\TransferModel;
 use RefactorCircus\Roster\Domains\Transfer\Services\Transfers;
 use RefactorCircus\Roster\Support\Authorization\Authorizer;
+use Throwable;
 
 final class ConfirmImportAction
 {
@@ -36,20 +38,28 @@ final class ConfirmImportAction
             throw ValidationException::withMessages(['transfer' => __('roster::roster.transfer_not_permitted')]);
         }
 
-        TransferConfirmingActionEvent::dispatch($transfer);
+        $announced = [$transfer];
 
-        DB::transaction(fn (): bool => $transfer->update([
-            'status' => TransferStatus::Running,
-            'confirmed_at' => now(),
-            // The confirmer is who the rows are applied as.
-            'requested_by' => $actor?->getKey() ?? $transfer->requested_by,
-        ]));
+        TransferConfirmingActionEvent::dispatch(...$announced);
 
-        // The signal drives the run, so it goes once the confirmation is saved.
-        $run = RunModel::query()->findOrFail($transfer->impex_run_id);
-        app(Impex::class)->signal($run, 'confirm', ['confirmed' => true]);
+        try {
+            DB::transaction(fn (): bool => $transfer->update([
+                'status' => TransferStatus::Running,
+                'confirmed_at' => now(),
+                // The confirmer is who the rows are applied as.
+                'requested_by' => $actor?->getKey() ?? $transfer->requested_by,
+            ]));
 
-        $transfer = $transfer->refresh();
+            // The signal drives the run, so it goes once the confirmation is saved.
+            $run = RunModel::query()->findOrFail($transfer->impex_run_id);
+            app(Impex::class)->signal($run, 'confirm', ['confirmed' => true]);
+
+            $transfer = $transfer->refresh();
+        } catch (Throwable $exception) {
+            TransferConfirmingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         TransferConfirmedActionEvent::dispatch($transfer);
 

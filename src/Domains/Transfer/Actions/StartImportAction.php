@@ -12,9 +12,11 @@ use RefactorCircus\Roster\Domains\Transfer\Data\StartImportData;
 use RefactorCircus\Roster\Domains\Transfer\Enums\TransferStatus;
 use RefactorCircus\Roster\Domains\Transfer\Events\TransferStartedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Events\TransferStartingActionEvent;
+use RefactorCircus\Roster\Domains\Transfer\Events\TransferStartingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Transfer\Models\TransferModel;
 use RefactorCircus\Roster\Domains\Transfer\Services\Transfers;
 use RefactorCircus\Roster\Support\Concerns\ResolvesScopes;
+use Throwable;
 
 final class StartImportAction
 {
@@ -38,36 +40,44 @@ final class StartImportAction
         }
 
         // The event carries what was asked for, not the CSV itself.
-        TransferStartingActionEvent::dispatch(new StartImportData(type: $type, organization: $data->organization));
+        $announced = [new StartImportData(type: $type, organization: $data->organization)];
 
-        $transfer = DB::transaction(function () use ($type, $organization, $actor, $data): TransferModel {
-            $transfer = TransferModel::query()->create([
-                'type' => $type,
-                'organization_id' => Transfers::scope($type, $organization)?->getKey(),
-                'requested_by' => $actor->getKey(),
-                'status' => TransferStatus::Validating,
-            ]);
+        TransferStartingActionEvent::dispatch(...$announced);
 
-            $path = 'roster/transfers/'.$transfer->id.'/import.csv';
+        try {
+            $transfer = DB::transaction(function () use ($type, $organization, $actor, $data): TransferModel {
+                $transfer = TransferModel::query()->create([
+                    'type' => $type,
+                    'organization_id' => Transfers::scope($type, $organization)?->getKey(),
+                    'requested_by' => $actor->getKey(),
+                    'status' => TransferStatus::Validating,
+                ]);
 
-            $data->file !== null
-                ? $this->transfers->disk()->putFileAs(dirname($path), $data->file, basename($path))
-                : $this->transfers->disk()->put($path, (string) $data->content);
+                $path = 'roster/transfers/'.$transfer->id.'/import.csv';
 
-            $transfer->update(['input_path' => $path]);
+                $data->file !== null
+                    ? $this->transfers->disk()->putFileAs(dirname($path), $data->file, basename($path))
+                    : $this->transfers->disk()->put($path, (string) $data->content);
 
-            return $transfer;
-        });
+                $transfer->update(['input_path' => $path]);
 
-        $run = app(Impex::class)->run(
-            slug: Transfers::IMPORT_FLOW,
-            arguments: [$transfer->id],
-            tags: ['roster_transfer' => $transfer->id],
-            owners: array_filter(['requester' => $actor, 'organization' => $organization]),
-        );
+                return $transfer;
+            });
 
-        $transfer->update(['impex_run_id' => (string) $run->getKey()]);
-        $transfer = $transfer->refresh();
+            $run = app(Impex::class)->run(
+                slug: Transfers::IMPORT_FLOW,
+                arguments: [$transfer->id],
+                tags: ['roster_transfer' => $transfer->id],
+                owners: array_filter(['requester' => $actor, 'organization' => $organization]),
+            );
+
+            $transfer->update(['impex_run_id' => (string) $run->getKey()]);
+            $transfer = $transfer->refresh();
+        } catch (Throwable $exception) {
+            TransferStartingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         TransferStartedActionEvent::dispatch($transfer);
 

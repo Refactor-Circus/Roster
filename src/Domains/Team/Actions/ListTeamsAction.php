@@ -9,7 +9,9 @@ use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Domains\Team\Data\ListTeamsData;
 use RefactorCircus\Roster\Domains\Team\Events\TeamsListedActionEvent;
 use RefactorCircus\Roster\Domains\Team\Events\TeamsListingActionEvent;
+use RefactorCircus\Roster\Domains\Team\Events\TeamsListingFailedActionEvent;
 use RefactorCircus\Roster\Domains\Team\Models\TeamModel;
+use Throwable;
 
 final class ListTeamsAction
 {
@@ -20,16 +22,22 @@ final class ListTeamsAction
     {
         TeamsListingActionEvent::dispatch($organization, $filters);
 
-        $query = $organization->teams()->with('organization')->withCount('seats');
+        try {
+            $query = $organization->teams()->with('organization')->withCount('seats');
 
-        if ($filters->status !== null) {
-            $query->where('status', $filters->status);
+            if ($filters->status !== null) {
+                $query->where('status', $filters->status);
+            }
+
+            $teams = $query
+                ->orderBy('name')
+                ->orderBy('id')
+                ->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            TeamsListingFailedActionEvent::dispatch($exception, $organization, $filters);
+
+            throw $exception;
         }
-
-        $teams = $query
-            ->orderBy('name')
-            ->orderBy('id')
-            ->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
         TeamsListedActionEvent::dispatch($organization, $filters);
 

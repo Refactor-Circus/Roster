@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Roster\Domains\User\Concerns\ChangesStatus;
 use RefactorCircus\Roster\Domains\User\Events\UserReactivatedActionEvent;
 use RefactorCircus\Roster\Domains\User\Events\UserReactivatingActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserReactivatingFailedActionEvent;
 use RefactorCircus\Roster\Support\Statuses;
+use Throwable;
 
 final class ReactivateUserAction
 {
@@ -22,11 +24,19 @@ final class ReactivateUserAction
     {
         $this->guardTransition($user, Statuses::users()::active(), $actor);
 
-        UserReactivatingActionEvent::dispatch($user);
+        $announced = [$user];
 
-        DB::transaction(fn () => $this->changeStatus($user, Statuses::users()::active(), null));
+        UserReactivatingActionEvent::dispatch(...$announced);
 
-        $user = $user->load('rosterProfile');
+        try {
+            DB::transaction(fn () => $this->changeStatus($user, Statuses::users()::active(), null));
+
+            $user = $user->load('rosterProfile');
+        } catch (Throwable $exception) {
+            UserReactivatingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         UserReactivatedActionEvent::dispatch($user);
 

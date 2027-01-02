@@ -12,8 +12,10 @@ use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Roster\Domains\Organization\Data\TransferOwnershipData;
 use RefactorCircus\Roster\Domains\Organization\Events\OwnershipTransferredActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Events\OwnershipTransferringActionEvent;
+use RefactorCircus\Roster\Domains\Organization\Events\OwnershipTransferringFailedActionEvent;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class TransferOwnershipAction
 {
@@ -30,18 +32,26 @@ final class TransferOwnershipAction
 
         $previous = $organization->owner;
 
-        OwnershipTransferringActionEvent::dispatch($organization, $user);
+        $announced = [$organization, $user];
 
-        DB::transaction(fn () => $organization->update(['owner_id' => $user->getKey()]));
+        OwnershipTransferringActionEvent::dispatch(...$announced);
 
-        // The owner rule moved with the organization: both users' access changed.
-        foreach ([$previous, $user] as $changed) {
-            if ($changed instanceof Authenticatable) {
-                app(Permissions::class)->forget($changed);
+        try {
+            DB::transaction(fn () => $organization->update(['owner_id' => $user->getKey()]));
+
+            // The owner rule moved with the organization: both users' access changed.
+            foreach ([$previous, $user] as $changed) {
+                if ($changed instanceof Authenticatable) {
+                    app(Permissions::class)->forget($changed);
+                }
             }
-        }
 
-        $organization = $organization->refresh()->load(['domains', 'links'])->loadCount(['memberships', 'teams']);
+            $organization = $organization->refresh()->load(['domains', 'links'])->loadCount(['memberships', 'teams']);
+        } catch (Throwable $exception) {
+            OwnershipTransferringFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         OwnershipTransferredActionEvent::dispatch($organization, $user);
 

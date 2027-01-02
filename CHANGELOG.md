@@ -6,6 +6,8 @@
 
 - Every feature can be turned on and off with a [Laravel Pennant](https://laravel.com/docs/pennant) flag, `roster.{feature}`, starting at its config switch. Without Pennant the config switches decide, as before. See "Features" in the README.
 - Requires `refactor-circus/impex` `^4.1`.
+- Every action fires a failed event, `...FailedActionEvent`, when it throws. The exception still reaches the caller.
+- With Spotlight installed, the events in `roster.spotlight.events` are tracked for signed-in users, behind the `roster.spotlight` feature (`ROSTER_SPOTLIGHT_ENABLED`, on by default).
 
 ### Changed
 

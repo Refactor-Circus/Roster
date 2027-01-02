@@ -10,7 +10,9 @@ use RefactorCircus\Roster\Domains\User\Concerns\ChangesStatus;
 use RefactorCircus\Roster\Domains\User\Data\SuspendUserData;
 use RefactorCircus\Roster\Domains\User\Events\UserSuspendedActionEvent;
 use RefactorCircus\Roster\Domains\User\Events\UserSuspendingActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserSuspendingFailedActionEvent;
 use RefactorCircus\Roster\Support\Statuses;
+use Throwable;
 
 final class SuspendUserAction
 {
@@ -25,11 +27,19 @@ final class SuspendUserAction
 
         $reason = $data->reason;
 
-        UserSuspendingActionEvent::dispatch($user, $reason);
+        $announced = [$user, $reason];
 
-        DB::transaction(fn () => $this->changeStatus($user, Statuses::users()::suspended(), $reason));
+        UserSuspendingActionEvent::dispatch(...$announced);
 
-        $user = $user->load('rosterProfile');
+        try {
+            DB::transaction(fn () => $this->changeStatus($user, Statuses::users()::suspended(), $reason));
+
+            $user = $user->load('rosterProfile');
+        } catch (Throwable $exception) {
+            UserSuspendingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         UserSuspendedActionEvent::dispatch($user, $reason);
 

@@ -16,7 +16,9 @@ use RefactorCircus\Roster\Domains\Organization\Models\MembershipModel;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Domains\User\Events\UserDeletedActionEvent;
 use RefactorCircus\Roster\Domains\User\Events\UserDeletingActionEvent;
+use RefactorCircus\Roster\Domains\User\Events\UserDeletingFailedActionEvent;
 use RefactorCircus\Roster\Domains\User\Models\ProfileModel;
+use Throwable;
 
 final class DeleteUserAction
 {
@@ -44,25 +46,31 @@ final class DeleteUserAction
 
         UserDeletingActionEvent::dispatch($user);
 
-        DB::transaction(function () use ($user, $owned): void {
-            if (! in_array(SoftDeletes::class, class_uses_recursive($user), true)) {
-                $owned->get()->each(fn (OrganizationModel $organization) => app(PurgeOrganizationAction::class)->execute($organization, personal: true));
-                MembershipModel::query()->where('user_id', $user->getKey())->delete();
-                ProfileModel::query()->where('user_id', $user->getKey())->delete();
+        try {
+            DB::transaction(function () use ($user, $owned): void {
+                if (! in_array(SoftDeletes::class, class_uses_recursive($user), true)) {
+                    $owned->get()->each(fn (OrganizationModel $organization) => app(PurgeOrganizationAction::class)->execute($organization, personal: true));
+                    MembershipModel::query()->where('user_id', $user->getKey())->delete();
+                    ProfileModel::query()->where('user_id', $user->getKey())->delete();
 
-                if ($user instanceof Authenticatable) {
-                    app(Roles::class)->revokeEverywhere($user);
-                    app(Permissions::class)->forget($user);
+                    if ($user instanceof Authenticatable) {
+                        app(Roles::class)->revokeEverywhere($user);
+                        app(Permissions::class)->forget($user);
+                    }
                 }
-            }
 
-            if (in_array(SoftDeletes::class, class_uses_recursive($user), true)) {
-                // Their personal organization goes to Deleted with them.
-                $owned->where('personal', true)->get()->each(fn (OrganizationModel $organization): ?bool => $organization->delete());
-            }
+                if (in_array(SoftDeletes::class, class_uses_recursive($user), true)) {
+                    // Their personal organization goes to Deleted with them.
+                    $owned->where('personal', true)->get()->each(fn (OrganizationModel $organization): ?bool => $organization->delete());
+                }
 
-            $user->delete();
-        });
+                $user->delete();
+            });
+        } catch (Throwable $exception) {
+            UserDeletingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         UserDeletedActionEvent::dispatch($user);
     }
