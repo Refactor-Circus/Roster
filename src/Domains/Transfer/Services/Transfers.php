@@ -42,13 +42,13 @@ class Transfers
 
     /**
      * Whether new imports and exports may start, be confirmed or be
-     * cancelled: `roster.transfers.enabled`, on unless set false (env
-     * strings such as `"false"` included). Earlier transfers can still be
+     * cancelled: the `transfers` feature, for the signed-in user. Its config
+     * switch, `roster.transfers.enabled`, is on unless set false. Earlier transfers can still be
      * listed, shown and downloaded while it is off.
      */
     public function available(): bool
     {
-        return app(PackageRegistry::class)->get('roster')->flag('transfers.enabled', true);
+        return app(PackageRegistry::class)->get('roster')->active('transfers');
     }
 
     public function ensureAvailable(): void

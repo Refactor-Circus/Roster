@@ -6,7 +6,7 @@ namespace RefactorCircus\Roster\Domains\Invitation;
 
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Facades\Route;
-use RefactorCircus\Keystone\Packages\PackageRegistry;
+use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 use RefactorCircus\Roster\Domains\Invitation\Contracts\InvitationPage;
 use RefactorCircus\Roster\Domains\Invitation\Services\PlainInvitationPage;
@@ -39,7 +39,9 @@ class InvitationServiceProvider extends ServiceProvider
     {
         $config = $this->app->make(Repository::class);
 
-        if (! $this->app->make(PackageRegistry::class)->get('roster')->flag('routes.enabled', true) || $this->routesAreCached()) {
+        $features = $this->app->make(Features::class);
+
+        if (! $features->registers('roster.api') || $this->routesAreCached()) {
             return;
         }
 
@@ -49,6 +51,6 @@ class InvitationServiceProvider extends ServiceProvider
         /** @var array<int, string> $middleware */
         $middleware = $config->get('roster.invitations.lookup_middleware', ['api', 'throttle:roster-invitation-lookup']);
 
-        Route::prefix($prefix)->middleware($middleware)->name('roster.')->group(__DIR__.'/public.php');
+        Route::prefix($prefix)->middleware($features->guard($middleware, ['roster.api']))->name('roster.')->group(__DIR__.'/public.php');
     }
 }

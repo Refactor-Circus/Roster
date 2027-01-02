@@ -1,5 +1,9 @@
 laravel: '@testbench'
 
+# Only the tests in tests/Pennant run with Pennant.
+dont-discover:
+  - laravel/pennant
+
 env:
   # Impex runs drive inline, so imports and exports finish without a worker.
   - QUEUE_CONNECTION=sync
